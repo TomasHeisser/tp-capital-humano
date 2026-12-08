@@ -6,12 +6,13 @@
 SET TIME ZONE 'America/Argentina/Buenos_Aires';
 BEGIN;
 
--- ---------- consultores (la contrasenia esta en el LDAP, aca solo el usuario) ----------
+-- consultores (la contrasenia esta en el LDAP, aca solo el usuario)
 INSERT INTO usuario (id, tipo) VALUES (1, 'CONSULTOR'), (2, 'CONSULTOR');
 INSERT INTO consultor (id, username) VALUES (1, 'JPEREZ'), (2, 'MGARCIA');
 
--- ---------- candidatos ----------
-INSERT INTO usuario (id, tipo) VALUES (11, 'CANDIDATO'), (12, 'CANDIDATO'), (13, 'CANDIDATO'), (14, 'CANDIDATO'), (15, 'CANDIDATO'), (16, 'CANDIDATO'), (17, 'CANDIDATO'), (18, 'CANDIDATO'), (19, 'CANDIDATO'), (20, 'CANDIDATO'), (21, 'CANDIDATO');
+-- candidatos
+-- MOLINA (1012) no tiene evaluaciones: es el que da de baja el archivo de ejemplo db/candidatos.csv (CU006).
+INSERT INTO usuario (id, tipo) VALUES (11, 'CANDIDATO'), (12, 'CANDIDATO'), (13, 'CANDIDATO'), (14, 'CANDIDATO'), (15, 'CANDIDATO'), (16, 'CANDIDATO'), (17, 'CANDIDATO'), (18, 'CANDIDATO'), (19, 'CANDIDATO'), (20, 'CANDIDATO'), (21, 'CANDIDATO'), (22, 'CANDIDATO');
 INSERT INTO candidato (id, nro_candidato, apellido, nombre, tipo_documento, nro_documento, fecha_nacimiento, genero, nacionalidad, email, escolaridad) VALUES
     (11, 1001, 'GÓMEZ', 'MARÍA', 'DNI', '30123456', DATE '1983-04-12', 'M', 'ARGENTINA', 'maria.gomez@correo.com', 'UNIVERSITARIO COMPLETO'),
     (12, 1002, 'FERNÁNDEZ', 'LUCAS', 'DNI', '32456789', DATE '1986-09-03', 'H', 'ARGENTINA', 'lucas.fernandez@correo.com', 'TERCIARIO COMPLETO'),
@@ -23,9 +24,10 @@ INSERT INTO candidato (id, nro_candidato, apellido, nombre, tipo_documento, nro_
     (18, 1008, 'ACOSTA', 'MARTÍN', 'DNI', '33444555', DATE '1987-12-01', 'H', 'ARGENTINA', 'martin.acosta@correo.com', 'UNIVERSITARIO COMPLETO'),
     (19, 1009, 'PEREYRA', 'LUCÍA', 'DNI', '36777888', DATE '1992-03-14', 'M', 'ARGENTINA', 'lucia.pereyra@correo.com', 'SECUNDARIO COMPLETO'),
     (20, 1010, 'ROMERO', 'NICOLÁS', 'LC', '29111000', DATE '1982-05-09', 'H', 'ARGENTINA', 'nicolas.romero@correo.com', 'TERCIARIO INCOMPLETO'),
-    (21, 1011, 'BENÍTEZ', 'CARLA', 'DNI', '37555666', DATE '1993-10-27', 'M', 'ARGENTINA', 'carla.benitez@correo.com', 'UNIVERSITARIO COMPLETO');
+    (21, 1011, 'BENÍTEZ', 'CARLA', 'DNI', '37555666', DATE '1993-10-27', 'M', 'ARGENTINA', 'carla.benitez@correo.com', 'UNIVERSITARIO COMPLETO'),
+    (22, 1012, 'MOLINA', 'ANDRÉS', 'DNI', '34222111', DATE '1989-07-15', 'H', 'ARGENTINA', 'andres.molina@correo.com', 'TERCIARIO COMPLETO');
 
--- ---------- empresas, competencias y factores ----------
+-- empresas, competencias y factores
 INSERT INTO empresa (id, nombre) VALUES (1, 'TECNOSUR S.A.'), (2, 'ANDES SOFTWARE S.R.L.'), (3, 'LITORAL DATA S.A.');
 INSERT INTO competencia (id, codigo, nombre, descripcion) VALUES
     (1, 'COMP-GP', 'GESTIÓN DE PROYECTOS', 'CAPACIDAD PARA PLANIFICAR, EJECUTAR Y CONTROLAR PROYECTOS (COMPETENCIA TÉCNICA).'),
@@ -42,7 +44,7 @@ INSERT INTO factor (id, codigo, nombre, descripcion, nro_orden, id_competencia) 
     (7, 'FAC-JAVA-COL', 'COLECCIONES', 'USO DEL FRAMEWORK DE COLECCIONES Y STREAMS.', 2, 3),
     (8, 'FAC-COM-ESC', 'ESCUCHA ACTIVA', 'ATENCIÓN Y COMPRENSIÓN DE LO QUE COMUNICAN LOS DEMÁS.', 1, 4);
 
--- ---------- opciones de respuesta ----------
+-- opciones de respuesta
 INSERT INTO opcion_respuesta (id, nombre, descripcion) VALUES
     (1, 'VERDADERO / FALSO', 'DOS OPCIONES: VERDADERO O FALSO.'),
     (2, 'ESCALA DE 5 NIVELES', 'AUTOEVALUACIÓN DE MALO A EXCELENTE.'),
@@ -61,7 +63,7 @@ INSERT INTO item_opcion (id, id_opcion_respuesta, orden, descripcion) VALUES
     (11, 3, 4, 'DE ACUERDO'),
     (12, 3, 5, 'TOTALMENTE DE ACUERDO');
 
--- ---------- preguntas (COMUNICACIÓN / ESCUCHA ACTIVA tiene una sola: no es evaluable) ----------
+-- preguntas (COMUNICACIÓN / ESCUCHA ACTIVA tiene una sola: no es evaluable)
 INSERT INTO pregunta (id, nombre, enunciado, descripcion, id_factor, id_opcion_respuesta) VALUES
     (1, 'WBS EN EL ALCANCE', '¿LA DESCOMPOSICIÓN DE ESTRUCTURA DE TRABAJO (WBS) FORMA PARTE DE LA DEFINICIÓN DEL ALCANCE?', 'PREGUNTA DEL ENUNCIADO.', 1, 1),
     (2, 'LÍNEA BASE DE REQUERIMIENTOS', '¿CUANDO SE DEFINE UN ALCANCE, DEBE DEFINIRSE UNA LÍNEA BASE DE LOS REQUERIMIENTOS?', 'PREGUNTA DEL ENUNCIADO.', 1, 1),
@@ -165,7 +167,7 @@ INSERT INTO pondera (id_pregunta, id_item, ponderacion) VALUES
     (21, 11, 1.5),
     (21, 12, 8.5);
 
--- ---------- puestos ----------
+-- puestos
 INSERT INTO puesto (id, codigo, nombre, descripcion, id_empresa) VALUES
     (1, 'DEV-JR-01', 'DESARROLLADOR JAVA JUNIOR', 'DESARROLLO DE APLICACIONES JAVA EN EQUIPO.', 1),
     (2, 'LP-02', 'LÍDER DE PROYECTO', 'CONDUCCIÓN DE PROYECTOS DE SOFTWARE.', 2),
@@ -182,7 +184,7 @@ INSERT INTO requiere (id_puesto, id_competencia, ponderacion) VALUES
     (3, 2, 5),
     (4, 3, 5);
 
--- ---------- evaluaciones (DEV-JR-01 x2, AF-03) y su copia del modelo ----------
+-- evaluaciones (DEV-JR-01 x2, AF-03) y su copia del modelo
 INSERT INTO evaluacion (id, fecha_creacion, id_puesto, id_consultor) VALUES
     (1, TIMESTAMP '2026-11-12 09:15:00', 1, 1),
     (2, LOCALTIMESTAMP - INTERVAL '1 day', 1, 1),
@@ -471,7 +473,7 @@ INSERT INTO opcion_evaluada (id, id_pregunta_evaluada, orden, descripcion, ponde
     (197, 54, 4, 'DE ACUERDO', 1),
     (198, 54, 5, 'TOTALMENTE DE ACUERDO', 9);
 
--- ---------- cuestionarios ----------
+-- cuestionarios
 -- DEV-JR-01 (12/11): GÓMEZ, SÁNCHEZ y FERNÁNDEZ completos, RODRÍGUEZ incompleto por tiempo.
 -- DEV-JR-01 (ayer): LÓPEZ y DÍAZ activos. AF-03 (19/11): MARTÍNEZ en proceso, BENÍTEZ sin contestar.
 INSERT INTO cuestionario (id, id_evaluacion, id_candidato, clave, estado, fecha_creacion, fecha_inicio, fecha_fin, ultimo_ingreso,
@@ -655,7 +657,7 @@ INSERT INTO resultado_factor (id_cuestionario, id_factor_evaluado, puntaje) VALU
     (3, 6, 8.75),
     (3, 7, 5.25);
 
--- ---------- secuencias: que los proximos ids sigan despues de los cargados ----------
+-- secuencias: que los proximos ids sigan despues de los cargados
 SELECT setval(pg_get_serial_sequence('usuario', 'id'), (SELECT MAX(id) FROM usuario));
 SELECT setval(pg_get_serial_sequence('empresa', 'id'), (SELECT MAX(id) FROM empresa));
 SELECT setval(pg_get_serial_sequence('puesto', 'id'), (SELECT MAX(id) FROM puesto));
