@@ -36,7 +36,7 @@ export default function Grilla<T>({
   seleccionadas = [],
   onSeleccion,
   onActivar,
-  vacio = "No hay datos para mostrar",
+  vacio = "(sin resultados)",
   titulo,
 }: Props<T>) {
   const elegir = (k: string | number) => {

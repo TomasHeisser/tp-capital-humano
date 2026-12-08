@@ -29,6 +29,8 @@ export default function EncabezadoReporte({ titulo, emitido, usuario, detalle, d
         {datos.map((d) => (
           <p key={d}>{d}</p>
         ))}
+        {/* en pantalla es una sola pagina; al imprimir la numeracion la pone el @page de globals.css */}
+        <p className="print:hidden">Página 1 de 1</p>
       </div>
     </div>
   );

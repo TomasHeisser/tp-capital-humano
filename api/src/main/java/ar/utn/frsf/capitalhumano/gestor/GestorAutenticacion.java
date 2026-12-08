@@ -36,7 +36,11 @@ public class GestorAutenticacion {
             throw new ValidacionException("Debe seleccionar el tipo de acceso");
         }
         SesionDTO sesion = estrategias.get(cred.getTipoAcceso()).autenticar(cred);
-        sesion.setToken(servicioToken.generarToken(sesion.getNombreUsuario(), sesion.getRol(), sesion.getIdCuestionario()));
+        // el consultor usa el generarToken del diagrama; el candidato, la sobrecarga con su cuestionario
+        String token = sesion.getIdCuestionario() == null
+                ? servicioToken.generarToken(sesion.getNombreUsuario(), sesion.getRol())
+                : servicioToken.generarToken(sesion.getNombreUsuario(), sesion.getRol(), sesion.getIdCuestionario());
+        sesion.setToken(token);
         return sesion;
     }
 }

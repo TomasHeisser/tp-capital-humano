@@ -1,43 +1,97 @@
 package ar.utn.frsf.capitalhumano.excepcion;
 
-import ar.utn.frsf.capitalhumano.dto.ErrorDTO;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import java.util.List;
 import java.util.NoSuchElementException;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ManejadorErroresTest {
 
-    private final ManejadorErrores manejador = new ManejadorErrores();
+    // un controller de mentira que tira la excepcion que se le pide
+    @RestController
+    static class Lanzador {
+        @GetMapping("/error/{cual}")
+        String lanzar(@PathVariable String cual) {
+            throw switch (cual) {
+                case "validacion" -> new ValidacionException("No se pudo registrar la pregunta. Corrija lo siguiente:",
+                        List.of("Falta el nombre", "Falta el factor"));
+                case "incompletas" -> new RespuestasIncompletasException("x");
+                case "duplicada" -> new PreguntaDuplicadaException("x");
+                case "noEvaluables" -> new CompetenciasNoEvaluablesException("x");
+                case "ia" -> new ServicioIAException("x");
+                case "negocio" -> new NegocioException("x");
+                case "noExiste" -> new NoSuchElementException();
+                case "noExisteConMensaje" -> new NoSuchElementException("No existe");
+                case "estado" -> new IllegalStateException("x");
+                case "grande" -> new MaxUploadSizeExceededException(1024 * 1024);
+                case "cortada" -> new MultipartException("Failed to parse multipart servlet request", new java.io.EOFException());
+                default -> new RuntimeException("x");
+            };
+        }
+    }
 
-    @Test
-    void cadaErrorDeNegocioConSuCodigo() {
-        assertEquals(400, manejador.manejar(new ValidacionException("x")).getStatusCode().value());
-        assertEquals(400, manejador.manejar(new RespuestasIncompletasException("x")).getStatusCode().value());
-        assertEquals(409, manejador.manejar(new PreguntaDuplicadaException("x")).getStatusCode().value());
-        assertEquals(422, manejador.manejar(new CompetenciasNoEvaluablesException("x")).getStatusCode().value());
-        assertEquals(503, manejador.manejar(new ServicioIAException("x")).getStatusCode().value());
-        assertEquals(422, manejador.manejar(new NegocioException("x")).getStatusCode().value());
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new Lanzador())
+            .setControllerAdvice(new ManejadorErrores()).build();
+
+    private void espera(String cual, int codigo) throws Exception {
+        mvc.perform(get("/error/" + cual)).andExpect(status().is(codigo));
     }
 
     @Test
-    void elCuerpoTraeMensajeYTodosLosErrores() {
-        ResponseEntity<ErrorDTO> r = manejador.manejar(
-                new ValidacionException("No se pudo registrar la pregunta. Corrija lo siguiente:", List.of("Falta el nombre", "Falta el factor")));
-        assertEquals("No se pudo registrar la pregunta. Corrija lo siguiente:", r.getBody().getMensaje());
-        assertEquals(2, r.getBody().getErrores().size());
+    void cadaErrorDeNegocioConSuCodigo() throws Exception {
+        espera("validacion", 400);
+        espera("incompletas", 400);
+        espera("duplicada", 409);
+        espera("noEvaluables", 422);
+        espera("ia", 503);
+        espera("negocio", 422);
     }
 
     @Test
-    void otrosErrores() {
-        assertEquals(404, manejador.noEncontrado(new NoSuchElementException()).getStatusCode().value());
-        assertEquals("El dato buscado no existe", manejador.noEncontrado(new NoSuchElementException()).getBody().getMensaje());
-        assertEquals("No existe", manejador.noEncontrado(new NoSuchElementException("No existe")).getBody().getMensaje());
-        assertEquals(422, manejador.estadoInvalido(new IllegalStateException("x")).getStatusCode().value());
-        assertEquals(400, manejador.pedidoMalArmado(new RuntimeException()).getStatusCode().value());
-        assertEquals(500, manejador.inesperado(new RuntimeException()).getStatusCode().value());
+    void elCuerpoEsElErrorDTOConMensajeYTodosLosErrores() throws Exception {
+        mvc.perform(get("/error/validacion"))
+                .andExpect(jsonPath("$.mensaje").value("No se pudo registrar la pregunta. Corrija lo siguiente:"))
+                .andExpect(jsonPath("$.errores.length()").value(2));
+    }
+
+    @Test
+    void manejarDevuelveElErrorDTOComoEnElDiagrama() {
+        var dto = new ManejadorErrores().manejar(new NegocioException("x", List.of("a")));
+        assertEquals("x", dto.getMensaje());
+        assertEquals(List.of("a"), dto.getErrores());
+    }
+
+    @Test
+    void otrosErrores() throws Exception {
+        espera("noExiste", 404);
+        mvc.perform(get("/error/noExiste")).andExpect(jsonPath("$.mensaje").value("El dato buscado no existe"));
+        mvc.perform(get("/error/noExisteConMensaje")).andExpect(jsonPath("$.mensaje").value("No existe"));
+        espera("estado", 422);
+        mvc.perform(put("/error/validacion")).andExpect(status().is(405))
+                .andExpect(jsonPath("$.mensaje").value("La dirección pedida no acepta el método PUT"));
+        espera("otro", 500);
+        mvc.perform(get("/error/grande")).andExpect(status().is(400))
+                .andExpect(jsonPath("$.mensaje").value("No se pudo importar el archivo:"))
+                .andExpect(jsonPath("$.errores[0]").value("El archivo supera el tamaño máximo permitido (1 MB)."));
+    }
+
+    @Test
+    void unaSubidaCortadaDa400YNo500() throws Exception {
+        mvc.perform(get("/error/cortada")).andExpect(status().is(400))
+                .andExpect(jsonPath("$.mensaje").value("No se pudo importar el archivo:"))
+                .andExpect(jsonPath("$.errores[0]").value("El archivo no llegó completo."));
     }
 }

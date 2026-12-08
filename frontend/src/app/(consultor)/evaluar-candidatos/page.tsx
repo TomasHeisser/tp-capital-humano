@@ -37,6 +37,8 @@ export default function PantallaEvaluarCandidatos() {
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState(false);
+  // mientras se valida el puesto elegido no se puede seguir (si no, saldria M29 por error)
+  const [validando, setValidando] = useState(false);
 
   // paso 1
   const [apellido, setApellido] = useState("");
@@ -61,7 +63,7 @@ export default function PantallaEvaluarCandidatos() {
   const salir = () => router.push("/principal");
   const fallo = (e: unknown, porDefecto: string) => setErrores(e instanceof ErrorApi ? e.todos : [porDefecto]);
 
-  // ---------------------------------------------------------------- paso 3: buscar candidatos
+  // paso 3: buscar candidatos
   const buscarCandidatos = async (e: FormEvent) => {
     e.preventDefault();
     setErrores([]);
@@ -125,7 +127,7 @@ export default function PantallaEvaluarCandidatos() {
     }
   };
 
-  // ---------------------------------------------------------------- paso 8: buscar y elegir la funcion
+  // paso 8: buscar y elegir la funcion
   const buscarPuestos = async (e: FormEvent) => {
     e.preventDefault();
     setErrores([]);
@@ -144,6 +146,7 @@ export default function PantallaEvaluarCandidatos() {
     setPuesto(elegido);
     setCompetencias([]);
     if (!elegido) return;
+    setValidando(true);
     try {
       setCompetencias(await api.get<CompetenciaRequeridaDTO[]>(`/api/evaluaciones/puestos/${id}/validacion`));
     } catch (err) {
@@ -152,6 +155,8 @@ export default function PantallaEvaluarCandidatos() {
       } else {
         fallo(err, "No se pudo validar la función");
       }
+    } finally {
+      setValidando(false);
     }
   };
 
@@ -173,7 +178,7 @@ export default function PantallaEvaluarCandidatos() {
     }
   };
 
-  // ---------------------------------------------------------------- paso 12: finalizar
+  // paso 12: finalizar
   const finalizar = async () => {
     if (!puesto || ocupado) return;
     setOcupado(true);
@@ -189,7 +194,7 @@ export default function PantallaEvaluarCandidatos() {
   const exportar = async () => {
     if (!evaluacion) return;
     try {
-      await api.descargar(`/api/evaluaciones/${evaluacion.id}/claves`, "claves.xlsx");
+      await api.descargar(`/api/evaluaciones/${evaluacion.id}/claves`);
       // 16.A: queda abierta la pregunta de M30 por si quiere exportar de nuevo; con NO termina
     } catch (err) {
       setEvaluacion(null);
@@ -210,7 +215,7 @@ export default function PantallaEvaluarCandidatos() {
               <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">
                 <CampoTexto id="apellido" etiqueta="Apellido" valor={apellido} onCambio={setApellido} maxLength={100} mayusculas autoFocus />
                 <CampoTexto id="nombre" etiqueta="Nombre" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas />
-                <CampoTexto id="nroCandidato" etiqueta="Número de candidato" valor={nroCandidato} onCambio={setNroCandidato} maxLength={9} numerico />
+                <CampoTexto id="nroCandidato" etiqueta="Número de candidato" valor={nroCandidato} onCambio={setNroCandidato} maxLength={9} numerico className="lg:col-span-2" />
               </div>
               <div className="mt-[18px]">
                 <Boton type="submit" variante="primario">
@@ -226,7 +231,6 @@ export default function PantallaEvaluarCandidatos() {
             seleccion="multiple"
             seleccionadas={marcadosBusqueda}
             onSeleccion={setMarcadosBusqueda}
-            vacio="No hay candidatos para mostrar"
           />
           <div className="mb-4 flex gap-2.5">
             <Boton variante="primario" onClick={agregar}>
@@ -242,7 +246,6 @@ export default function PantallaEvaluarCandidatos() {
             seleccion="multiple"
             seleccionadas={marcadosEvaluar}
             onSeleccion={setMarcadosEvaluar}
-            vacio="Todavía no agregó candidatos"
           />
           <div className="flex justify-end gap-2.5">
             <Boton variante="primario" onClick={siguienteCandidatos} disabled={ocupado}>
@@ -282,7 +285,6 @@ export default function PantallaEvaluarCandidatos() {
             seleccion="simple"
             seleccionadas={puesto ? [puesto.id] : []}
             onSeleccion={(k) => void elegirPuesto(k[0] as number)}
-            vacio="No hay puestos para mostrar"
           />
           <Grilla<CompetenciaRequeridaDTO>
             titulo="Competencias del puesto (informativo)"
@@ -292,10 +294,9 @@ export default function PantallaEvaluarCandidatos() {
             ]}
             filas={competencias}
             clave={(c) => c.idCompetencia}
-            vacio="Seleccione una función"
           />
           <div className="flex justify-end gap-2.5">
-            <Boton variante="primario" onClick={siguientePuesto} disabled={ocupado}>
+            <Boton variante="primario" onClick={siguientePuesto} disabled={ocupado || validando}>
               Siguiente
             </Boton>
             <Boton onClick={salir}>Cancelar</Boton>

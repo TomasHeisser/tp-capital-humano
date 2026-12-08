@@ -33,12 +33,16 @@ export default function PantallaImportarCandidatos() {
   // id con el que se consulta el avance y se cancela (lo elige la pantalla)
   const idImportacion = useRef<string | null>(null);
   const seCancelo = useRef(false);
-  // si el usuario se va a otra pantalla se deja de reintentar el cancelar
+  // subida en curso, para poder cortarla
+  const subida = useRef<AbortController | null>(null);
+  // si el usuario se va a otra pantalla se deja de reintentar el cancelar; si ya habia
+  // apretado Cancelar tambien se corta la subida, asi el archivo no llega al backend
   const montada = useRef(true);
   useEffect(() => {
     montada.current = true;
     return () => {
       montada.current = false;
+      if (seCancelo.current) subida.current?.abort();
     };
   }, []);
 
@@ -81,8 +85,9 @@ export default function PantallaImportarCandidatos() {
     setAvance({ procesadas: 0, total: filas });
     setImportando(true);
     const inicio = Date.now();
+    subida.current = new AbortController();
     try {
-      const r = await api.subir<ResultadoImportacionDTO>(`/api/candidatos/importacion?id=${id}`, "archivo", archivo);
+      const r = await api.subir<ResultadoImportacionDTO>(`/api/candidatos/importacion?id=${id}`, "archivo", archivo, subida.current.signal);
       // que la barra se llegue a ver aunque la importacion sea instantanea
       await new Promise((ok) => setTimeout(ok, Math.max(0, 700 - (Date.now() - inicio))));
       setAvance((a) => ({ procesadas: a.total, total: a.total }));
@@ -95,6 +100,7 @@ export default function PantallaImportarCandidatos() {
       }
       setErrores(e instanceof ErrorApi ? e.todos : ["No se pudo importar el archivo"]);
     } finally {
+      subida.current = null;
       idImportacion.current = null;
       setImportando(false);
       setCancelando(false);

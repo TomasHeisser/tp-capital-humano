@@ -1,7 +1,7 @@
 // Cliente de la API REST. Agrega el token, convierte los errores en ErrorApi
 // y si el token vencio manda de vuelta al login.
 import { borrarSesion, leerSesion } from "./sesion";
-import type { ErrorDTO } from "./tipos";
+import type { ArchivoDTO, ErrorDTO } from "./tipos";
 
 const URL_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -30,7 +30,7 @@ function armarUrl(ruta: string, parametros?: Parametros): string {
   return url.toString();
 }
 
-async function pedir(metodo: string, ruta: string, cuerpo?: unknown, parametros?: Parametros): Promise<Response> {
+async function pedir(metodo: string, ruta: string, cuerpo?: unknown, parametros?: Parametros, senial?: AbortSignal): Promise<Response> {
   const sesion = leerSesion();
   const encabezados: Record<string, string> = {};
   if (sesion) encabezados["Authorization"] = `Bearer ${sesion.token}`;
@@ -42,8 +42,10 @@ async function pedir(metodo: string, ruta: string, cuerpo?: unknown, parametros?
       method: metodo,
       headers: encabezados,
       body: cuerpo === undefined ? undefined : cuerpo instanceof FormData ? cuerpo : JSON.stringify(cuerpo),
+      signal: senial,
     });
   } catch {
+    if (senial?.aborted) throw new ErrorApi(0, "Se canceló el envío.");
     throw new ErrorApi(0, "No se pudo conectar con el servidor. Verifique que el sistema esté en funcionamiento.");
   }
 
@@ -77,25 +79,25 @@ export const api = {
   put: async <T>(ruta: string, cuerpo: unknown) => json<T>(await pedir("PUT", ruta, cuerpo)),
   del: async <T>(ruta: string) => json<T>(await pedir("DELETE", ruta)),
 
-  /** Sube un archivo (multipart) en el campo indicado. */
-  subir: async <T>(ruta: string, campo: string, archivo: File) => {
+  /** Sube un archivo (multipart) en el campo indicado. Con la senial se puede cortar la subida (AbortController). */
+  subir: async <T>(ruta: string, campo: string, archivo: File, senial?: AbortSignal) => {
     const datos = new FormData();
     datos.append(campo, archivo);
-    return json<T>(await pedir("POST", ruta, datos));
+    return json<T>(await pedir("POST", ruta, datos, undefined, senial));
   },
 
-  /** Baja un archivo y abre el dialogo del navegador para guardarlo. */
-  descargar: async (ruta: string, nombrePorDefecto: string) => {
-    const r = await pedir("GET", ruta);
-    const disposicion = r.headers.get("Content-Disposition") ?? "";
-    const coincide = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposicion);
-    const nombre = coincide ? decodeURIComponent(coincide[1]) : nombrePorDefecto;
-    const blob = await r.blob();
+  /**
+   * Pide un ArchivoDTO (nombre y contenido en base64), arma el archivo y abre el dialogo
+   * del navegador para guardarlo. Devuelve el nombre del archivo.
+   */
+  descargar: async (ruta: string) => {
+    const archivo = await json<ArchivoDTO>(await pedir("GET", ruta));
+    const bytes = Uint8Array.from(atob(archivo.contenido), (c) => c.charCodeAt(0));
     const enlace = document.createElement("a");
-    enlace.href = URL.createObjectURL(blob);
-    enlace.download = nombre;
+    enlace.href = URL.createObjectURL(new Blob([bytes]));
+    enlace.download = archivo.nombre;
     enlace.click();
     URL.revokeObjectURL(enlace.href);
-    return nombre;
+    return archivo.nombre;
   },
 };

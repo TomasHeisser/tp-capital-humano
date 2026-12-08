@@ -12,7 +12,7 @@ export interface ErrorDTO {
   errores: string[];
 }
 
-// ---------- autenticacion ----------
+// autenticacion
 export interface CredencialesDTO {
   tipoAcceso: Rol;
   usuario?: string;
@@ -29,7 +29,7 @@ export interface SesionDTO {
   idCuestionario: number | null;
 }
 
-// ---------- candidatos ----------
+// candidatos
 export interface ResultadoImportacionDTO {
   creados: number;
   actualizados: number;
@@ -43,7 +43,7 @@ export interface AvanceImportacionDTO {
   total: number;
 }
 
-// ---------- puestos ----------
+// puestos
 export interface EmpresaDTO {
   id: number;
   nombre: string;
@@ -76,7 +76,7 @@ export interface PuestoAltaDTO {
   competencias: CompetenciaRequeridaDTO[];
 }
 
-// ---------- competencias y factores ----------
+// competencias y factores
 export interface CompetenciaDTO {
   id: number | null;
   codigo: string;
@@ -94,7 +94,7 @@ export interface FactorDTO {
   nombreCompetencia: string | null;
 }
 
-// ---------- preguntas ----------
+// preguntas
 export interface FiltroPreguntaDTO {
   idCompetencia?: number | null;
   idFactor?: number | null;
@@ -132,7 +132,7 @@ export interface SolicitudIADTO {
   idFactor: number | null;
 }
 
-// ---------- opciones de respuesta ----------
+// opciones de respuesta
 export interface ItemOpcionDTO {
   id: number | null;
   orden: number;
@@ -146,7 +146,7 @@ export interface OpcionRespuestaDTO {
   items: ItemOpcionDTO[];
 }
 
-// ---------- evaluaciones ----------
+// evaluaciones
 export interface FiltroCandidatoDTO {
   apellido?: string;
   nombre?: string;
@@ -184,7 +184,13 @@ export interface EvaluacionDTO {
   cantidadCandidatos: number;
 }
 
-// ---------- cuestionario ----------
+// el Excel de claves: el contenido viene en base64
+export interface ArchivoDTO {
+  nombre: string;
+  contenido: string;
+}
+
+// cuestionario
 export interface PreguntaCuestionarioDTO {
   idPregunta: number;
   enunciado: string;
@@ -212,7 +218,7 @@ export interface RespuestaDTO {
   idOpcion: number;
 }
 
-// ---------- reportes ----------
+// reportes
 export interface PuestoEstadisticaDTO {
   id: number;
   codigo: string;

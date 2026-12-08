@@ -4,6 +4,7 @@ import ar.utn.frsf.capitalhumano.dao.DAO;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
+import org.hibernate.exception.ConstraintViolationException;
 
 import java.util.List;
 import java.util.Map;
@@ -11,10 +12,7 @@ import java.util.Optional;
 
 /**
  * Base de todos los DAO con JPA: resuelve lo comun usando el EntityManager.
- * Las transacciones las abren los gestores.
- *
- * @param <T>  entidad
- * @param <ID> tipo de la clave
+ * T es la entidad e ID el tipo de su clave. Las transacciones las abren los gestores.
  */
 public abstract class DAOJpa<T, ID> implements DAO<T, ID> {
 
@@ -37,26 +35,45 @@ public abstract class DAOJpa<T, ID> implements DAO<T, ID> {
         return em.createQuery("select e from " + clase.getSimpleName() + " e", clase).getResultList();
     }
 
-    // el flush hace que si falla una restriccion de la base salte aca y no al final
+    /**
+     * El flush hace que si falla una restriccion de la base salte aca y no al final. Si lo que
+     * falla es un unico (otro usuario guardo lo mismo al mismo tiempo) devuelve false, y el
+     * gestor arma el mensaje; la transaccion queda marcada para deshacerse.
+     */
     @Override
     public boolean guardar(T e) {
-        em.persist(e);
-        em.flush();
-        return true;
+        try {
+            em.persist(e);
+            em.flush();
+            return true;
+        } catch (ConstraintViolationException ex) {
+            return false;
+        }
     }
 
     @Override
     public boolean actualizar(T e) {
-        em.merge(e);
-        em.flush();
-        return true;
+        try {
+            em.merge(e);
+            em.flush();
+            return true;
+        } catch (ConstraintViolationException ex) {
+            return false;
+        }
     }
 
-    // ---- ayudas para armar las busquedas con filtros opcionales ----
+    // ayudas para armar las busquedas con filtros opcionales
 
-    /** Patron para el criterio "contiene" sin distinguir mayusculas. */
+    /**
+     * Patron para el criterio "contiene" sin distinguir mayusculas. Los % y _ que escriba el usuario
+     * se escapan (PostgreSQL usa \ como escape en LIKE), asi buscar "%" no trae todo.
+     */
     protected static String contiene(String texto) {
-        return "%" + texto.trim().toUpperCase() + "%";
+        String escapado = texto.trim().toUpperCase()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escapado + "%";
     }
 
     protected static boolean hayTexto(String texto) {

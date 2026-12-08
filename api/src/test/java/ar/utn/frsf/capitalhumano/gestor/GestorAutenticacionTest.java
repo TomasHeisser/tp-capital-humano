@@ -38,7 +38,7 @@ class GestorAutenticacionTest {
         CredencialesDTO cred = new CredencialesDTO();
         cred.setTipoAcceso(Rol.CONSULTOR);
         when(consultor.autenticar(cred)).thenReturn(new SesionDTO(null, Rol.CONSULTOR, "JPEREZ", null));
-        when(servicioToken.generarToken("JPEREZ", Rol.CONSULTOR, null)).thenReturn("token");
+        when(servicioToken.generarToken("JPEREZ", Rol.CONSULTOR)).thenReturn("token");
 
         SesionDTO s = gestor.autenticar(cred);
 

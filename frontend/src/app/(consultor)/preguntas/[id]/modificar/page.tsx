@@ -51,7 +51,7 @@ export default function PantallaModificarPregunta() {
     setErrores([]);
     setEnviando(true);
     try {
-      await api.put<boolean>(`/api/preguntas/${id}`, aDTO(modelo, opciones, Number(id)));
+      await api.put<boolean>("/api/preguntas", aDTO(modelo, opciones, Number(id)));
       setTerminada(true);
     } catch (err) {
       if (err instanceof ErrorApi) {

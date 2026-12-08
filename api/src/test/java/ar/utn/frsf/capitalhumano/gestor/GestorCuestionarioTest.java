@@ -1,5 +1,6 @@
 package ar.utn.frsf.capitalhumano.gestor;
 
+import ar.utn.frsf.capitalhumano.dominio.Genero;
 import ar.utn.frsf.capitalhumano.configuracion.RepositorioConfiguracion;
 import ar.utn.frsf.capitalhumano.dao.CuestionarioDAO;
 import ar.utn.frsf.capitalhumano.dao.RegistroEjecucionDAO;
@@ -12,6 +13,9 @@ import ar.utn.frsf.capitalhumano.excepcion.RespuestasIncompletasException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -95,7 +99,7 @@ class GestorCuestionarioTest {
                 .toList();
     }
 
-    // ------------------------------------------------------------------ ingresar
+    // ingresar
 
     @Test
     void primerIngresoDevuelveInstruccionesYCuentaElAcceso() {
@@ -159,7 +163,7 @@ class GestorCuestionarioTest {
         assertThrows(NoSuchElementException.class, () -> gestor.ingresar(9L));
     }
 
-    // ------------------------------------------------------------------ comenzar
+    // comenzar
 
     @Test
     void comenzarSorteaDosPorFactorArmaLosBloquesYPasaAEnProceso() {
@@ -191,7 +195,7 @@ class GestorCuestionarioTest {
         assertThrows(IllegalStateException.class, () -> gestor.comenzar(1L));
     }
 
-    // ------------------------------------------------------------------ responderBloque
+    // responderBloque
 
     @Test
     void responderUnBloqueIntermedioDevuelveElSiguiente() {
@@ -317,8 +321,10 @@ class GestorCuestionarioTest {
         verify(cuestionarioDAO, never()).actualizar(any());
     }
 
-    @Test
-    void reingresoVuelveAlBloquePendiente() {
+    @ParameterizedTest
+    @CsvSource(value = {"M,Bienvenida", "H,Bienvenido", "NULL,Bienvenido/a"}, nullValues = "NULL")
+    void reingresoVuelveAlBloquePendienteYSaludaSegunElGenero(Genero genero, String saludo) {
+        cuestionario.getCandidato().setGenero(genero);
         existe();
         BloqueDTO b1 = gestor.comenzar(1L);
         gestor.responderBloque(1L, 1, responder(b1, p -> 0));
@@ -328,11 +334,54 @@ class GestorCuestionarioTest {
 
         assertEquals("EN_PROCESO", dto.getEstado());
         assertEquals(2, dto.getBloqueActual().getNroBloque());
-        assertEquals("Bienvenida nuevamente. Se continúa en el bloque 2, que aún no fue respondido.", dto.getMensaje());
+        assertEquals(saludo + " nuevamente. Se continúa en el bloque 2, que aún no fue respondido.", dto.getMensaje());
         assertNull(dto.getInstrucciones());
     }
 
-    // ------------------------------------------------------------------ CU032
+    @Test
+    void en8AGuardaYDespuesPideElBloquePendienteComoLaSecuencia() {
+        cuestionario = spy(cuestionario);
+        existe();
+        BloqueDTO b1 = gestor.comenzar(1L);
+        clearInvocations(cuestionario, cuestionarioDAO);
+
+        gestor.responderBloque(1L, 1, responder(b1, p -> 0));
+
+        InOrder orden = inOrder(cuestionarioDAO, cuestionario);
+        orden.verify(cuestionario).getBloquePendiente();          // el bloque que se responde (paso 5)
+        orden.verify(cuestionarioDAO).actualizar(cuestionario);  // 8.A: actualizar(c)
+        orden.verify(cuestionario).getBloquePendiente();          // y despues getBloquePendiente()
+    }
+
+    @Test
+    void respuestasNulasPorLaApiQuedanComoSinResponderConM34() {
+        existe();
+        BloqueDTO b1 = gestor.comenzar(1L);
+        List<RespuestaDTO> conNulo = new ArrayList<>();
+        conNulo.add(null);
+
+        RespuestasIncompletasException e = assertThrows(RespuestasIncompletasException.class,
+                () -> gestor.responderBloque(1L, 1, conNulo));
+
+        assertEquals(GestorCuestionario.M34, e.getMessage());
+        assertEquals(b1.getPreguntas().size(), e.getErrores().size());
+    }
+
+    @Test
+    void dosRespuestasParaLaMismaPreguntaEsError() {
+        existe();
+        BloqueDTO b1 = gestor.comenzar(1L);
+        List<RespuestaDTO> respuestas = new ArrayList<>(responder(b1, p -> 0));
+        respuestas.add(respuestas.getFirst());
+        clearInvocations(cuestionarioDAO);
+
+        ValidacionException e = assertThrows(ValidacionException.class, () -> gestor.responderBloque(1L, 1, respuestas));
+
+        assertEquals("Cada pregunta del bloque se responde una sola vez", e.getMessage());
+        verify(cuestionarioDAO, never()).actualizar(any());
+    }
+
+    // CU032
 
     @Test
     void finalizarVencidosCambiaSoloLosVencidosYDejaRegistro() {

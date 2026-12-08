@@ -1,5 +1,6 @@
 package ar.utn.frsf.capitalhumano.dominio;
 
+import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -7,7 +8,6 @@ import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 /**
  * Copia de una pregunta con sus opciones y ponderaciones. Si despues modifican
@@ -55,6 +55,6 @@ public class PreguntaEvaluada {
         return opciones.stream()
                 .filter(o -> idOpcion.equals(o.getId()))
                 .findFirst()
-                .orElseThrow(() -> new NoSuchElementException("La opción " + idOpcion + " no corresponde a la pregunta"));
+                .orElseThrow(() -> new ValidacionException("La opción " + idOpcion + " no corresponde a la pregunta"));
     }
 }

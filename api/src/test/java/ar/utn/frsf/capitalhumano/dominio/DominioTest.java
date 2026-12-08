@@ -1,11 +1,11 @@
 package ar.utn.frsf.capitalhumano.dominio;
 
+import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,7 +34,7 @@ class DominioTest {
     void opcionRespuestaDevuelveSuItemOFalla() {
         OpcionRespuesta op = verdaderoFalso();
         assertEquals("FALSO", op.getItem(11L).getDescripcion());
-        assertThrows(NoSuchElementException.class, () -> op.getItem(99L));
+        assertThrows(ValidacionException.class, () -> op.getItem(99L));
     }
 
     @Test
@@ -84,7 +84,7 @@ class DominioTest {
 
         pe.getOpciones().get(1).setId(5L);
         assertEquals("FALSO", pe.getOpcion(5L).getDescripcion());
-        assertThrows(NoSuchElementException.class, () -> pe.getOpcion(6L));
+        assertThrows(ValidacionException.class, () -> pe.getOpcion(6L));
     }
 
     @Test

@@ -41,10 +41,10 @@ public class PreguntaController {
         return gestor.registrarPregunta(p);
     }
 
-    @Operation(summary = "Modifica una pregunta (la competencia y el factor no cambian)")
-    @PutMapping("/{id}")
-    public boolean modificar(@PathVariable Long id, @RequestBody PreguntaDTO p) {
-        p.setId(id);
+    // como en el diagrama, el id de la pregunta viene dentro del DTO
+    @Operation(summary = "Modifica una pregunta; el id va en el cuerpo (la competencia y el factor no cambian)")
+    @PutMapping
+    public boolean modificar(@RequestBody PreguntaDTO p) {
         return gestor.modificarPregunta(p);
     }
 

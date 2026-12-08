@@ -144,7 +144,6 @@ export default function PantallaGestionarPreguntas() {
         seleccionadas={seleccion === null ? [] : [seleccion]}
         onSeleccion={(k) => setSeleccion((k[0] as number) ?? null)}
         onActivar={(p) => router.push(`/preguntas/${p.id}/modificar`)}
-        vacio="No hay preguntas para mostrar"
       />
 
       {aEliminar && (

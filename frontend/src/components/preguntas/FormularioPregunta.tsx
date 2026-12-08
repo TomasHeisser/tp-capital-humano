@@ -220,7 +220,6 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           ]}
           filas={items}
           clave={(i) => i.id as number}
-          vacio="Elija una opción de respuesta para cargar las ponderaciones"
         />
         <p className="-mt-2 text-right text-[12px] text-muted">
           Suma de ponderaciones: {suma.toLocaleString("es-AR", { maximumFractionDigits: 2 })}
