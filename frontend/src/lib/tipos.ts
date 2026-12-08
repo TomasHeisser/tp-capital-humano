@@ -37,6 +37,12 @@ export interface ResultadoImportacionDTO {
   filasConError: string[];
 }
 
+// barra de avance de la importacion
+export interface AvanceImportacionDTO {
+  procesadas: number;
+  total: number;
+}
+
 // ---------- puestos ----------
 export interface EmpresaDTO {
   id: number;
