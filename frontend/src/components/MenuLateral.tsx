@@ -27,7 +27,7 @@ export default function MenuLateral({ abierto, onCerrar }: { abierto: boolean; o
       {abierto && <div className="no-imprimir fixed inset-0 z-30 bg-texto/30 lg:hidden" onClick={onCerrar} />}
       <nav
         aria-label="Menú principal"
-        className={`no-imprimir fixed top-14 bottom-0 left-0 z-40 w-[220px] overflow-y-auto border-r border-borde bg-tarjeta px-2.5 py-4 transition-transform lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:w-[180px] lg:translate-x-0 xl:w-[220px] ${
+        className={`no-imprimir fixed top-14 bottom-0 left-0 z-40 w-[220px] overflow-y-auto border-r border-borde bg-tarjeta px-2.5 py-4 transition-transform lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:w-[200px] lg:translate-x-0 xl:w-[220px] ${
           abierto ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -39,7 +39,7 @@ export default function MenuLateral({ abierto, onCerrar }: { abierto: boolean; o
               href={o.ruta}
               onClick={onCerrar}
               aria-current={activa ? "page" : undefined}
-              className={`mb-0.5 block rounded-ch px-3 py-[9px] text-[13.5px] ${activa ? "bg-primary-softer font-semibold text-primary" : "text-texto-menu hover:bg-encabezado"}`}
+              className={`mb-0.5 block whitespace-nowrap rounded-ch px-3 py-[9px] text-[13.5px] ${activa ? "bg-primary-softer font-semibold text-primary" : "text-texto-menu hover:bg-encabezado"}`}
             >
               {o.texto}
             </Link>

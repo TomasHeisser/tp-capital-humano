@@ -8,6 +8,7 @@ import Combo from "@/components/Combo";
 import Dialogo from "@/components/Dialogo";
 import Grilla from "@/components/Grilla";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import Tarjeta from "@/components/Tarjeta";
 import TituloPantalla from "@/components/TituloPantalla";
 import { api, ErrorApi } from "@/lib/api";
@@ -42,8 +43,7 @@ export default function PantallaAltaPuesto() {
   const [textoPonderacion, setTextoPonderacion] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
   const [seleccion, setSeleccion] = useState<number | null>(null);
-  const [mensaje, setMensaje] = useState<string | undefined>();
-  const [errores, setErrores] = useState<string[]>([]);
+  const { mensaje, setMensaje, errores, setErrores, hay, corregir } = useErrores();
   const [creado, setCreado] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -74,8 +74,8 @@ export default function PantallaAltaPuesto() {
     setFilas([...filas, { clave: siguienteClave.current++, idCompetencia: Number(idCompetencia), nombreCompetencia: c?.nombre ?? "", ponderacion: valor }]);
     setIdCompetencia("");
     setTextoPonderacion("");
-    setMensaje(undefined);
-    setErrores([]);
+    // salen los errores de lo que se acaba de agregar; los de los otros campos quedan hasta que se corrijan
+    corregir("Debe seleccionar la Competencia.", "Debe ingresar la Ponderación.", "La Ponderación debe ser un número", "competencia a las características");
   };
 
   // Enter en la ponderacion agrega la competencia (no manda el formulario)
@@ -134,7 +134,6 @@ export default function PantallaAltaPuesto() {
     setTimeout(() => campoCodigo.current?.focus(), 0);
   };
 
-  const hay = (...partes: string[]) => errores.some((x) => partes.some((p) => x.includes(p)));
 
   return (
     <>
@@ -143,14 +142,14 @@ export default function PantallaAltaPuesto() {
       <Tarjeta>
         <form onSubmit={aceptar} noValidate>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">
-            <CampoTexto ref={campoCodigo} id="codigo" etiqueta="Código" valor={codigo} onCambio={setCodigo} maxLength={20} mayusculas autoFocus error={hay("el Código", "El Código", "con el código")} />
-            <CampoTexto id="nombre" etiqueta="Nombre del puesto" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas error={hay("Nombre del puesto", "con el nombre")} />
-            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={setDescripcion} maxLength={500} mayusculas multilinea error={hay("la Descripción", "La Descripción")} className="lg:col-span-2" />
+            <CampoTexto ref={campoCodigo} id="codigo" etiqueta="Código" valor={codigo} onCambio={(v) => { setCodigo(v); corregir("el Código", "El Código", "con el código"); }} maxLength={20} mayusculas autoFocus error={hay("el Código", "El Código", "con el código")} />
+            <CampoTexto id="nombre" etiqueta="Nombre del puesto" valor={nombre} onCambio={(v) => { setNombre(v); corregir("Nombre del puesto", "con el nombre"); }} maxLength={100} mayusculas error={hay("Nombre del puesto", "con el nombre")} />
+            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={(v) => { setDescripcion(v); corregir("la Descripción", "La Descripción"); }} maxLength={500} mayusculas multilinea error={hay("la Descripción", "La Descripción")} className="lg:col-span-2" />
             <Combo
               id="empresa"
               etiqueta="Empresa"
               valor={idEmpresa}
-              onCambio={setIdEmpresa}
+              onCambio={(v) => { setIdEmpresa(v); corregir("la Empresa"); }}
               opciones={empresas.map((x) => ({ valor: String(x.id), texto: x.nombre }))}
               error={hay("la Empresa")}
               className="lg:col-span-2"
@@ -163,13 +162,13 @@ export default function PantallaAltaPuesto() {
               id="competencia"
               etiqueta="Competencia"
               valor={idCompetencia}
-              onCambio={setIdCompetencia}
+              onCambio={(v) => { setIdCompetencia(v); corregir("la Competencia", "ya fue agregada"); }}
               opciones={competencias.map((x) => ({ valor: String(x.id), texto: x.nombre }))}
               vacio="Seleccione competencia..."
               error={hay("la Competencia", "ya fue agregada", "competencia a las características")}
             />
             <div onKeyDown={enterAgrega}>
-              <CampoTexto id="ponderacion" etiqueta="Ponderación (0 a 10)" valor={textoPonderacion} onCambio={setTextoPonderacion} maxLength={5} placeholder="0 – 10" error={hay("onderación")} />
+              <CampoTexto id="ponderacion" etiqueta="Ponderación (0 a 10)" valor={textoPonderacion} onCambio={(v) => { setTextoPonderacion(v); corregir("onderación"); }} maxLength={5} placeholder="0 – 10" error={hay("onderación")} />
             </div>
           </div>
           <div className="mt-3.5 flex flex-wrap gap-2.5">

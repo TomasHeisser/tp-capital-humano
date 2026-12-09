@@ -6,6 +6,7 @@ import ar.utn.frsf.capitalhumano.dao.OpcionRespuestaDAO;
 import ar.utn.frsf.capitalhumano.dao.PreguntaDAO;
 import ar.utn.frsf.capitalhumano.dominio.*;
 import ar.utn.frsf.capitalhumano.dto.*;
+import ar.utn.frsf.capitalhumano.dao.jpa.DAOJpa;
 import ar.utn.frsf.capitalhumano.excepcion.PreguntaDuplicadaException;
 import ar.utn.frsf.capitalhumano.excepcion.ServicioIAException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
@@ -18,6 +19,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -300,6 +302,34 @@ class GestorPreguntasTest {
 
         PreguntaDuplicadaException e2 = assertThrows(PreguntaDuplicadaException.class, () -> gestor.registrarPregunta(datosVF()));
         assertTrue(e2.getErrores().getFirst().startsWith("Ya existe una pregunta con el nombre VALOR GANADO y con ese enunciado"));
+    }
+
+    @Test
+    void registrarDuplicadaPorNombreQueSoloCambiaEnLasTildes() {
+        // la consulta ya no distingue tildes: el mensaje tiene que decir que coincide el nombre, no el enunciado
+        when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any()))
+                .thenReturn(List.of(pregunta(7L, "VALÓR GANADO", "OTRO ENUNCIADO", vf)));
+
+        PreguntaDuplicadaException e = assertThrows(PreguntaDuplicadaException.class, () -> gestor.registrarPregunta(datosVF()));
+
+        assertTrue(e.getErrores().getFirst().startsWith("Ya existe una pregunta con el nombre VALOR GANADO para la competencia"));
+        assertTrue(GestorPreguntas.mismoTexto(" línea base ", "LINEA BASE"));
+        assertFalse(GestorPreguntas.mismoTexto("AÑO", "ANO"));
+        assertFalse(GestorPreguntas.mismoTexto(null, "X"));
+    }
+
+    @Test
+    void sinTildesTextoCoincideConLaDelDAO() throws Exception {
+        // normalizar es protected en DAOJpa (otro paquete): se llama por reflexion
+        Method normalizar = DAOJpa.class.getDeclaredMethod("normalizar", String.class);
+        normalizar.setAccessible(true);
+        String todas = " áéíóúü àèìòù ÁÉÍÓÚÜ ÀÈÌÒÙ ñÑ año línea ";
+        assertEquals(normalizar.invoke(null, todas), GestorPreguntas.sinTildesTexto(todas));
+        assertEquals("AEIOUU AEIOU AEIOUU AEIOU ÑÑ AÑO LINEA", GestorPreguntas.sinTildesTexto(todas));
+        // letra por letra, por si alguna queda distinta en una sola de las dos
+        for (char letra : "áéíóúüàèìòùÁÉÍÓÚÜÀÈÌÒÙñÑ".toCharArray()) {
+            assertEquals(normalizar.invoke(null, String.valueOf(letra)), GestorPreguntas.sinTildesTexto(String.valueOf(letra)), "letra " + letra);
+        }
     }
 
     @Test

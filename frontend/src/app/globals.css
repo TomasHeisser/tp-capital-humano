@@ -45,6 +45,12 @@ body {
   border-color: var(--color-primary);
 }
 
+/* un campo con error sigue rojo aunque tenga el foco (si no, el que se enfoca para corregir se ve azul) */
+[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--color-danger-borde);
+  border-color: var(--color-danger);
+}
+
 /* al imprimir (orden de merito, reporte comparativo) solo sale el contenido */
 @media print {
   .no-imprimir {

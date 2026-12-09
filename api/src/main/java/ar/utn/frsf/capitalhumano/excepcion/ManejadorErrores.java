@@ -4,6 +4,7 @@ import ar.utn.frsf.capitalhumano.dto.ErrorDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -74,9 +75,10 @@ public class ManejadorErrores {
         return new ErrorDTO(e.getMessage(), List.of());
     }
 
+    // BindException: un filtro de busqueda con un numero mal escrito (por ejemplo ?idFactor=abc)
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
-            HttpMediaTypeNotSupportedException.class})
+            HttpMediaTypeNotSupportedException.class, BindException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorDTO pedidoMalArmado(Exception e) {
         return new ErrorDTO("Los datos enviados no tienen el formato esperado", List.of());

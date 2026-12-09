@@ -6,6 +6,7 @@ import Boton from "@/components/Boton";
 import CampoTexto from "@/components/CampoTexto";
 import Dialogo from "@/components/Dialogo";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import Tarjeta from "@/components/Tarjeta";
 import TituloPantalla from "@/components/TituloPantalla";
 import { api, ErrorApi } from "@/lib/api";
@@ -21,8 +22,7 @@ export default function PantallaAltaCompetencia() {
   const [codigo, setCodigo] = useState("");
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const [mensaje, setMensaje] = useState<string | undefined>();
-  const [errores, setErrores] = useState<string[]>([]);
+  const { mensaje, setMensaje, errores, setErrores, hay, corregir } = useErrores();
   const [creada, setCreada] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -59,7 +59,6 @@ export default function PantallaAltaCompetencia() {
     setTimeout(() => campoCodigo.current?.focus(), 0);
   };
 
-  const hay = (...partes: string[]) => errores.some((x) => partes.some((p) => x.includes(p)));
 
   return (
     <>
@@ -68,9 +67,9 @@ export default function PantallaAltaCompetencia() {
       <Tarjeta>
         <form onSubmit={aceptar} noValidate>
           <div className="grid gap-y-3.5">
-            <CampoTexto ref={campoCodigo} id="codigo" etiqueta="Código" valor={codigo} onCambio={setCodigo} maxLength={20} mayusculas autoFocus error={hay("el Código", "El Código", "con el código")} />
-            <CampoTexto id="nombre" etiqueta="Nombre" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas error={hay("el Nombre", "El Nombre", "con el nombre")} />
-            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={setDescripcion} maxLength={500} mayusculas multilinea error={hay("la Descripción", "La Descripción")} />
+            <CampoTexto ref={campoCodigo} id="codigo" etiqueta="Código" valor={codigo} onCambio={(v) => { setCodigo(v); corregir("el Código", "El Código", "con el código"); }} maxLength={20} mayusculas autoFocus error={hay("el Código", "El Código", "con el código")} />
+            <CampoTexto id="nombre" etiqueta="Nombre" valor={nombre} onCambio={(v) => { setNombre(v); corregir("el Nombre", "El Nombre", "con el nombre"); }} maxLength={100} mayusculas error={hay("el Nombre", "El Nombre", "con el nombre")} />
+            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={(v) => { setDescripcion(v); corregir("la Descripción", "La Descripción"); }} maxLength={500} mayusculas multilinea error={hay("la Descripción", "La Descripción")} />
           </div>
           <div className="mt-[18px] flex flex-wrap justify-end gap-2.5">
             <Boton type="submit" variante="primario" disabled={enviando}>

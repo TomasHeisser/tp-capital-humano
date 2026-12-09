@@ -20,6 +20,12 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<poi.version>6.0.0</poi.version>
 		<jacoco.version>0.8.16</jacoco.version>
+		<!-- lo completa JaCoCo con su agente; vacio por si se corre sin JaCoCo -->
+		<argLine></argLine>
+		<!-- tests en hora argentina como el backend (en Windows Java usa America/Buenos_Aires, que postgres:16 no tiene),
+		     Mockito como agente para que no avise y -Xshare:off para el aviso de la JVM.
+		     La ruta va entre comillas por si la carpeta del usuario tiene espacios -->
+		<argumentosTests>@{argLine} -Duser.timezone=America/Argentina/Buenos_Aires "-javaagent:${org.mockito:mockito-core:jar}" -Xshare:off</argumentosTests>
 	</properties>
 
 	<dependencies>
@@ -92,6 +98,28 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+
+		<!-- tests de integracion de los DAO contra un PostgreSQL real (Testcontainers, necesita Docker) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -119,6 +147,42 @@
 						</path>
 					</annotationProcessorPaths>
 				</configuration>
+			</plugin>
+			<!-- deja en la propiedad org.mockito:mockito-core:jar la ruta del jar de Mockito (para el agente) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>rutas-de-dependencias</id>
+						<goals>
+							<goal>properties</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>${argumentosTests}</argLine>
+				</configuration>
+			</plugin>
+			<!-- los *IT (tests de integracion de los DAO) corren con failsafe en verify; sin Docker se saltean -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-failsafe-plugin</artifactId>
+				<configuration>
+					<argLine>${argumentosTests}</argLine>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 			<!-- cobertura: el 80% se exige en los tres gestores de servicio que pide la catedra.
 			     La regla es por clase, asi que si alguno todavia no existe no se controla. -->

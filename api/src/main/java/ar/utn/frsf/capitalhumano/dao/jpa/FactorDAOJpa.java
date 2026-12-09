@@ -25,11 +25,11 @@ public class FactorDAOJpa extends DAOJpa<Factor, Long> implements FactorDAO {
         StringBuilder jpql = new StringBuilder("select f from Factor f join fetch f.competencia c where f.fechaBaja is null");
         Map<String, Object> p = new HashMap<>();
         if (hayTexto(nombreComp)) {
-            jpql.append(" and upper(c.nombre) like :comp");
+            jpql.append(" and " + sinTildes("c.nombre") + " like :comp");
             p.put("comp", contiene(nombreComp));
         }
         if (hayTexto(nombreFactor)) {
-            jpql.append(" and upper(f.nombre) like :fac");
+            jpql.append(" and " + sinTildes("f.nombre") + " like :fac");
             p.put("fac", contiene(nombreFactor));
         }
         jpql.append(" order by f.nombre");
@@ -44,12 +44,12 @@ public class FactorDAOJpa extends DAOJpa<Factor, Long> implements FactorDAO {
 
     @Override
     public boolean existeCodigo(String codigo) {
-        return existe("select count(f) from Factor f where upper(f.codigo) = :c", Map.of("c", codigo.trim().toUpperCase()));
+        return existe("select count(f) from Factor f where " + sinTildes("f.codigo") + " = :c", Map.of("c", normalizar(codigo)));
     }
 
     @Override
     public boolean existeNombreEnCompetencia(String nombre, Long idCompetencia) {
-        return existe("select count(f) from Factor f where upper(f.nombre) = :n and f.competencia.id = :id",
-                Map.of("n", nombre.trim().toUpperCase(), "id", idCompetencia));
+        return existe("select count(f) from Factor f where " + sinTildes("f.nombre") + " = :n and f.competencia.id = :id",
+                Map.of("n", normalizar(nombre), "id", idCompetencia));
     }
 }

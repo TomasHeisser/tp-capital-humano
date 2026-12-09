@@ -270,14 +270,32 @@ public class GestorPreguntas {
 
     // CU021/CU022 2.C: el mensaje dice si coincide el nombre, el enunciado o los dos
     private static PreguntaDuplicadaException duplicada(String operacion, List<Pregunta> coincidencias, PreguntaDTO datos) {
-        boolean mismoNombre = coincidencias.stream().anyMatch(p -> p.getNombre().equalsIgnoreCase(datos.getNombre()));
-        boolean mismoEnunciado = coincidencias.stream().anyMatch(p -> p.getEnunciado().equalsIgnoreCase(datos.getEnunciado()));
+        boolean mismoNombre = coincidencias.stream().anyMatch(p -> mismoTexto(p.getNombre(), datos.getNombre()));
+        boolean mismoEnunciado = coincidencias.stream().anyMatch(p -> mismoTexto(p.getEnunciado(), datos.getEnunciado()));
         Factor f = coincidencias.getFirst().getFactor();
         String cual = mismoNombre && mismoEnunciado ? "con el nombre " + datos.getNombre() + " y con ese enunciado"
                 : mismoNombre ? "con el nombre " + datos.getNombre() : "con ese enunciado";
         String mensaje = "Ya existe una pregunta " + cual + " para la competencia " + f.getCompetencia().getNombre()
                 + " y el factor " + f.getNombre() + ".";
         return new PreguntaDuplicadaException("No se pudo " + operacion + " la pregunta:", List.of(mensaje));
+    }
+
+    // compara como la consulta de coincidencias del DAO: sin espacios en los extremos, sin mayusculas ni tildes (la Ñ cuenta)
+    static boolean mismoTexto(String a, String b) {
+        return a != null && b != null && sinTildesTexto(a).equals(sinTildesTexto(b));
+    }
+
+    // TIENE QUE COINCIDIR con DAOJpa.normalizar (la consulta de coincidencias usa esa): si se cambia una, cambiar la otra.
+    // Lo controla GestorPreguntasTest.sinTildesTextoCoincideConLaDelDAO
+    static String sinTildesTexto(String texto) {
+        StringBuilder sb = new StringBuilder(texto.trim().toUpperCase());
+        for (int i = 0; i < sb.length(); i++) {
+            int pos = "ÁÉÍÓÚÜÀÈÌÒÙ".indexOf(sb.charAt(i));
+            if (pos >= 0) {
+                sb.setCharAt(i, "AEIOUUAEIOU".charAt(pos));
+            }
+        }
+        return sb.toString();
     }
 
     private static PreguntaDuplicadaException simultanea(String operacion) {

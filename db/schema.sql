@@ -1,6 +1,8 @@
 -- Capit@l Humano: creacion de tablas (sale del DER)
 -- Lo corre el contenedor de PostgreSQL la primera vez (docker-compose) o a mano con psql.
 
+-- los scripts estan en UTF-8: asi las tildes y la Ñ entran bien aunque la consola use otra codificacion (Windows)
+SET client_encoding = 'UTF8';
 SET TIME ZONE 'America/Argentina/Buenos_Aires';
 
 -- usuarios (herencia: usuario -> consultor / candidato)

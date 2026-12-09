@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Boton from "@/components/Boton";
 import Dialogo from "@/components/Dialogo";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import Tarjeta from "@/components/Tarjeta";
 import TituloPantalla from "@/components/TituloPantalla";
 import FormularioPregunta, { aDTO, aModelo, MODELO_VACIO, type FormularioPreguntaRef, type ModeloPregunta } from "@/components/preguntas/FormularioPregunta";
@@ -24,8 +25,7 @@ export default function PantallaAltaPregunta() {
   const [competencias, setCompetencias] = useState<CompetenciaDTO[]>([]);
   const [opciones, setOpciones] = useState<OpcionRespuestaDTO[]>([]);
   const [modelo, setModelo] = useState<ModeloPregunta>(MODELO_VACIO);
-  const [mensaje, setMensaje] = useState<string | undefined>();
-  const [errores, setErrores] = useState<string[]>([]);
+  const { mensaje, setMensaje, errores, setErrores, corregir } = useErrores();
   const [creada, setCreada] = useState<string | null>(null);
   const [iaAbierta, setIaAbierta] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -85,7 +85,7 @@ export default function PantallaAltaPregunta() {
       <PanelErrores mensaje={mensaje} errores={errores} />
       <Tarjeta>
         <form onSubmit={aceptar} noValidate>
-          <FormularioPregunta ref={formulario} modelo={modelo} onCambio={setModelo} competencias={competencias} opciones={opciones} errores={errores} />
+          <FormularioPregunta ref={formulario} modelo={modelo} onCambio={setModelo} competencias={competencias} opciones={opciones} errores={errores} onCorregir={corregir} />
           <div className="mt-[18px] flex flex-wrap items-center gap-2.5">
             <Boton onClick={() => setIaAbierta(true)}>Generar con IA</Boton>
             <Boton type="submit" variante="primario" className="ml-auto" disabled={enviando}>

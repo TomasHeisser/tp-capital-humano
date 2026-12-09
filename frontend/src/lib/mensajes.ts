@@ -44,4 +44,6 @@ export const M37 = (nombre: string) => `El puesto ${nombre} no posee evaluacione
 export const M38 = "Funcionalidad fuera del alcance de esta versión";
 
 // titulo que va arriba del panel de errores
-export const TITULO_PANEL_ERRORES = "Revisá los siguientes datos:";
+export const TITULO_PANEL_ERRORES = "Corrija lo siguiente:";
+// titulo del panel cuando falla una busqueda (M06), como en los wireframes
+export const TITULO_BUSQUEDA = "No se puede buscar:";

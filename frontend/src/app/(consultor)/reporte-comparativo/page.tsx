@@ -31,6 +31,8 @@ export default function PantallaReporteComparativo() {
   const [elegido, setElegido] = useState<number | null>(null);
   const [reporte, setReporte] = useState<ReporteComparativoDTO | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
+  // el panel dice "No se puede buscar:" solo si el error vino del boton Buscar
+  const [deBusqueda, setDeBusqueda] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
   const buscar = async (e: FormEvent) => {
@@ -42,6 +44,7 @@ export default function PantallaReporteComparativo() {
       setEvaluados([]);
       setElegido(null);
     } catch (err) {
+      setDeBusqueda(true);
       setErrores(err instanceof ErrorApi ? err.todos : ["No se pudo realizar la búsqueda"]);
     }
   };
@@ -52,6 +55,7 @@ export default function PantallaReporteComparativo() {
     try {
       setEvaluados(await api.get<CandidatoEvaluadoDTO[]>(`/api/reportes/puestos/${id}/evaluados`));
     } catch (err) {
+      setDeBusqueda(false);
       setErrores(err instanceof ErrorApi ? err.todos : ["No se pudieron obtener los candidatos"]);
     }
   };
@@ -65,6 +69,7 @@ export default function PantallaReporteComparativo() {
     try {
       setReporte(await api.post<ReporteComparativoDTO>("/api/reportes/COMPARATIVO", { idPuesto: puesto.id, idsEvaluaciones: [], idCuestionario: elegido }));
     } catch (err) {
+      setDeBusqueda(false);
       setErrores(err instanceof ErrorApi ? err.todos : ["No se pudo emitir el reporte"]);
     }
   };
@@ -113,7 +118,7 @@ export default function PantallaReporteComparativo() {
   return (
     <>
       <TituloPantalla titulo="Reporte comparativo" subtitulo="Reportes > Reporte comparativo" />
-      <PanelErrores errores={errores} />
+      <PanelErrores busqueda={deBusqueda} errores={errores} />
       <Tarjeta>
         <form onSubmit={buscar} noValidate>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">

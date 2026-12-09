@@ -1,9 +1,12 @@
 package ar.utn.frsf.capitalhumano.excepcion;
 
+import ar.utn.frsf.capitalhumano.dto.FiltroCandidatoDTO;
+import ar.utn.frsf.capitalhumano.dto.FiltroPreguntaDTO;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -40,6 +43,17 @@ class ManejadorErroresTest {
                 case "cortada" -> new MultipartException("Failed to parse multipart servlet request", new java.io.EOFException());
                 default -> new RuntimeException("x");
             };
+        }
+
+        // los filtros llegan igual que en PreguntaController y EvaluacionController
+        @GetMapping("/filtro/preguntas")
+        String preguntas(@ModelAttribute FiltroPreguntaDTO filtro) {
+            return "ok";
+        }
+
+        @GetMapping("/filtro/candidatos")
+        String candidatos(@ModelAttribute FiltroCandidatoDTO filtro) {
+            return "ok";
         }
     }
 
@@ -93,5 +107,16 @@ class ManejadorErroresTest {
         mvc.perform(get("/error/cortada")).andExpect(status().is(400))
                 .andExpect(jsonPath("$.mensaje").value("No se pudo importar el archivo:"))
                 .andExpect(jsonPath("$.errores[0]").value("El archivo no llegó completo."));
+    }
+
+    @Test
+    void unFiltroConUnNumeroMalEscritoDa400YNo500() throws Exception {
+        mvc.perform(get("/filtro/preguntas").param("idFactor", "abc")).andExpect(status().is(400))
+                .andExpect(jsonPath("$.mensaje").value("Los datos enviados no tienen el formato esperado"));
+        mvc.perform(get("/filtro/preguntas").param("idCompetencia", "x")).andExpect(status().is(400));
+        mvc.perform(get("/filtro/candidatos").param("nroCandidato", "abc")).andExpect(status().is(400));
+        // con numeros bien escritos pasa
+        mvc.perform(get("/filtro/preguntas").param("idFactor", "1")).andExpect(status().isOk());
+        mvc.perform(get("/filtro/candidatos").param("nroCandidato", "1008")).andExpect(status().isOk());
     }
 }

@@ -48,6 +48,11 @@ class GestorCuestionarioTest {
     private Cuestionario cuestionario;
     private final AtomicLong ids = new AtomicLong(100);
 
+    // el cuestionario solo se puede iniciar despues de ingresar (paso 1 del CU026, que cuenta el acceso)
+    private static void yaIngreso(Cuestionario q) {
+        q.setCantidadAccesos(1);
+    }
+
     @BeforeEach
     void setUp() {
         ahora = CREACION.plusDays(1);
@@ -141,6 +146,7 @@ class GestorCuestionarioTest {
     @Test
     void enProcesoFueraDeTiempoQuedaIncompleto() {
         existe();
+        yaIngreso(cuestionario);
         cuestionario.iniciar(List.of(new BloqueCuestionario(1, List.of())), CREACION);
         ahora = CREACION.plusMinutes(121);
         CuestionarioDTO dto = gestor.ingresar(1L);
@@ -168,6 +174,7 @@ class GestorCuestionarioTest {
     @Test
     void comenzarSorteaDosPorFactorArmaLosBloquesYPasaAEnProceso() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b = gestor.comenzar(1L);
 
         assertEquals(EstadoCuestionario.EN_PROCESO, cuestionario.getEstado().getNombre());
@@ -189,8 +196,28 @@ class GestorCuestionarioTest {
     }
 
     @Test
+    void noSePuedeComenzarSinPasarPorElIngreso() {
+        existe();
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> gestor.comenzar(1L));
+        assertEquals("No se puede iniciar un cuestionario sin haber ingresado", e.getMessage());
+        assertEquals(EstadoCuestionario.ACTIVO, cuestionario.getEstado().getNombre());
+        verify(cuestionarioDAO, never()).actualizar(any());
+    }
+
+    @Test
+    void ingresarYDespuesComenzarComoLaSecuencia() {
+        existe();
+        when(configuracion.getInstrucciones()).thenReturn("Lea con atención.");
+        gestor.ingresar(1L);
+        BloqueDTO b = gestor.comenzar(1L);
+        assertEquals(1, b.getNroBloque());
+        assertEquals(EstadoCuestionario.EN_PROCESO, cuestionario.getEstado().getNombre());
+    }
+
+    @Test
     void noSePuedeComenzarDosVeces() {
         existe();
+        yaIngreso(cuestionario);
         gestor.comenzar(1L);
         assertThrows(IllegalStateException.class, () -> gestor.comenzar(1L));
     }
@@ -200,6 +227,7 @@ class GestorCuestionarioTest {
     @Test
     void responderUnBloqueIntermedioDevuelveElSiguiente() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
 
         CuestionarioDTO dto = gestor.responderBloque(1L, 1, responder(b1, p -> 0));
@@ -214,6 +242,7 @@ class GestorCuestionarioTest {
     @Test
     void responderElUltimoCalculaLosResultadosYLoCompleta() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         CuestionarioDTO medio = gestor.responderBloque(1L, 1, responder(b1, p -> 0));   // todas VERDADERO (10)
         ahora = ahora.plusMinutes(30);
@@ -231,6 +260,7 @@ class GestorCuestionarioTest {
     @Test
     void responderPasadoElTiempoMaximoLoDejaIncompletoConM32() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         ahora = ahora.plusMinutes(121);
 
@@ -246,6 +276,7 @@ class GestorCuestionarioTest {
     @Test
     void elPuntajeEsLaSumaSobreDosYElPromedioDeFactores() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         // en JAVA el primer factor todo VERDADERO y el segundo todo FALSO; GP una y una
         FactorEvaluado java1 = cuestionario.getEvaluacion().getCompetenciasEvaluadas().get(0).getFactores().get(0);
@@ -270,6 +301,7 @@ class GestorCuestionarioTest {
     @Test
     void siFaltanRespuestasInformaCualesConSuNumeroEnElCuestionario() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         CuestionarioDTO medio = gestor.responderBloque(1L, 1, responder(b1, p -> 0));
         BloqueDTO b2 = medio.getBloqueActual();
@@ -286,6 +318,7 @@ class GestorCuestionarioTest {
     @Test
     void sinRespuestasFaltanTodasYUnaRespuestaSinOpcionNoCuenta() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         var e = assertThrows(RespuestasIncompletasException.class, () -> gestor.responderBloque(1L, 1, null));
         assertEquals(4, e.getErrores().size());
@@ -298,6 +331,7 @@ class GestorCuestionarioTest {
     @Test
     void noSePuedeResponderOtroBloqueQueElPendiente() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         assertThrows(ValidacionException.class, () -> gestor.responderBloque(1L, 2, responder(b1, p -> 0)));
         gestor.responderBloque(1L, 1, responder(b1, p -> 0));
@@ -308,6 +342,7 @@ class GestorCuestionarioTest {
     @Test
     void unaPreguntaQueNoEsDelBloqueEsError() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         List<RespuestaDTO> respuestas = new ArrayList<>(responder(b1, p -> 0));
         respuestas.add(new RespuestaDTO(9999L, 1L));
@@ -326,6 +361,7 @@ class GestorCuestionarioTest {
     void reingresoVuelveAlBloquePendienteYSaludaSegunElGenero(Genero genero, String saludo) {
         cuestionario.getCandidato().setGenero(genero);
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         gestor.responderBloque(1L, 1, responder(b1, p -> 0));
         ahora = ahora.plusMinutes(10);
@@ -342,6 +378,7 @@ class GestorCuestionarioTest {
     void en8AGuardaYDespuesPideElBloquePendienteComoLaSecuencia() {
         cuestionario = spy(cuestionario);
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         clearInvocations(cuestionario, cuestionarioDAO);
 
@@ -356,6 +393,7 @@ class GestorCuestionarioTest {
     @Test
     void respuestasNulasPorLaApiQuedanComoSinResponderConM34() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         List<RespuestaDTO> conNulo = new ArrayList<>();
         conNulo.add(null);
@@ -370,6 +408,7 @@ class GestorCuestionarioTest {
     @Test
     void dosRespuestasParaLaMismaPreguntaEsError() {
         existe();
+        yaIngreso(cuestionario);
         BloqueDTO b1 = gestor.comenzar(1L);
         List<RespuestaDTO> respuestas = new ArrayList<>(responder(b1, p -> 0));
         respuestas.add(respuestas.getFirst());
@@ -388,6 +427,7 @@ class GestorCuestionarioTest {
         Cuestionario vencido = new Cuestionario(new Candidato(), "A", 5, 120, 7, 5, CREACION.minusDays(10));
         Cuestionario vigente = new Cuestionario(new Candidato(), "B", 5, 120, 7, 5, CREACION);
         Cuestionario fueraDeTiempo = new Cuestionario(new Candidato(), "C", 5, 120, 7, 5, CREACION);
+        yaIngreso(fueraDeTiempo);
         fueraDeTiempo.iniciar(List.of(), CREACION);
         when(cuestionarioDAO.buscarPendientes()).thenReturn(List.of(vencido, vigente, fueraDeTiempo));
 

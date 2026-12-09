@@ -7,6 +7,7 @@ import CampoTexto from "@/components/CampoTexto";
 import Dialogo from "@/components/Dialogo";
 import Grilla from "@/components/Grilla";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import Tarjeta from "@/components/Tarjeta";
 import TituloPantalla from "@/components/TituloPantalla";
 import { api, ErrorApi } from "@/lib/api";
@@ -35,8 +36,7 @@ export default function PantallaAltaOpcionRespuesta() {
   const [descripcionOpcion, setDescripcionOpcion] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
   const [seleccion, setSeleccion] = useState<number | null>(null);
-  const [mensaje, setMensaje] = useState<string | undefined>();
-  const [errores, setErrores] = useState<string[]>([]);
+  const { mensaje, setMensaje, errores, setErrores, hay, corregir } = useErrores();
   const [creada, setCreada] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -59,8 +59,8 @@ export default function PantallaAltaOpcionRespuesta() {
     setFilas(nuevas);
     setOrden(String(Math.max(...nuevas.map((f) => f.orden)) + 1));
     setDescripcionOpcion("");
-    setMensaje(undefined);
-    setErrores([]);
+    // salen los errores de lo que se acaba de agregar (y el del minimo si ya hay 2); los demas quedan
+    corregir("Debe ingresar el Orden de visualización.", "Debe ingresar la Descripción de la opción.", ...(nuevas.length >= 2 ? ["al menos 2 opciones"] : []));
     campoOrden.current?.focus();
   };
 
@@ -117,7 +117,6 @@ export default function PantallaAltaOpcionRespuesta() {
     setTimeout(() => campoNombre.current?.focus(), 0);
   };
 
-  const hay = (...partes: string[]) => errores.some((x) => partes.some((p) => x.includes(p)));
   const ordenadas = [...filas].sort((a, b) => a.orden - b.orden);
 
   return (
@@ -127,14 +126,14 @@ export default function PantallaAltaOpcionRespuesta() {
       <Tarjeta>
         <form onSubmit={aceptar} noValidate>
           <div className="grid gap-y-3.5">
-            <CampoTexto ref={campoNombre} id="nombre" etiqueta="Nombre" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas autoFocus error={hay("el Nombre", "El Nombre", "con el nombre")} />
-            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={setDescripcion} maxLength={500} mayusculas error={hay("la Descripción.", "La Descripción excede")} />
+            <CampoTexto ref={campoNombre} id="nombre" etiqueta="Nombre" valor={nombre} onCambio={(v) => { setNombre(v); corregir("el Nombre", "El Nombre", "con el nombre"); }} maxLength={100} mayusculas autoFocus error={hay("el Nombre", "El Nombre", "con el nombre")} />
+            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={(v) => { setDescripcion(v); corregir("la Descripción.", "La Descripción excede"); }} maxLength={500} mayusculas error={hay("la Descripción.", "La Descripción excede")} />
           </div>
 
           <h2 className="mt-5 mb-2.5 text-[14px] font-semibold">Lista de opciones</h2>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" onKeyDown={enterAgrega}>
-            <CampoTexto ref={campoOrden} id="orden" etiqueta="Orden de visualización" valor={orden} onCambio={setOrden} maxLength={3} numerico placeholder="1, 2, 3..." error={hay("rden de visualización")} />
-            <CampoTexto id="descripcionOpcion" etiqueta="Descripción de la opción" valor={descripcionOpcion} onCambio={setDescripcionOpcion} maxLength={100} mayusculas error={hay("Descripción de la opción", "Descripción de una opción", "está más de una vez")} />
+            <CampoTexto ref={campoOrden} id="orden" etiqueta="Orden de visualización" valor={orden} onCambio={(v) => { setOrden(v); corregir("rden de visualización"); }} maxLength={3} numerico placeholder="1, 2, 3..." error={hay("rden de visualización")} />
+            <CampoTexto id="descripcionOpcion" etiqueta="Descripción de la opción" valor={descripcionOpcion} onCambio={(v) => { setDescripcionOpcion(v); corregir("Descripción de la opción", "Descripción de una opción", "está más de una vez"); }} maxLength={100} mayusculas error={hay("Descripción de la opción", "Descripción de una opción", "está más de una vez")} />
           </div>
           <div className="mt-3.5 flex flex-wrap gap-2.5">
             <Boton onClick={agregar}>Agregar opción</Boton>

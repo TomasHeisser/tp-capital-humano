@@ -57,7 +57,7 @@ class GestorEvaluacionesTest {
 
     @BeforeEach
     void setUp() {
-        // las claves salen ABCDEFGH, IJKLMNOP, ... para poder comparar
+        // las claves salen ABCDEFGH, JKLMNPQR, ... para poder comparar (el alfabeto no tiene I ni O)
         gestor = new GestorEvaluaciones(candidatoDAO, cuestionarioDAO, puestoDAO, evaluacionDAO, consultorDAO, configuracion,
                 exportador, () -> AHORA, n -> sorteo.getAndIncrement() % n);
         OpcionRespuesta vf = new OpcionRespuesta("VERDADERO / FALSO", null);
@@ -178,7 +178,7 @@ class GestorEvaluacionesTest {
 
         List<CandidatoClaveDTO> claves = gestor.generarClaves(List.of(8L, 9L));
 
-        assertEquals(List.of("ABCDEFGH", "IJKLMNOP"), claves.stream().map(CandidatoClaveDTO::getClave).toList());
+        assertEquals(List.of("ABCDEFGH", "JKLMNPQR"), claves.stream().map(CandidatoClaveDTO::getClave).toList());
         assertEquals("ACOSTA", claves.getFirst().getApellido());
         assertThrows(ValidacionException.class, () -> gestor.generarClaves(List.of()));
         when(candidatoDAO.buscarPorId(99L)).thenReturn(Optional.empty());
@@ -190,7 +190,16 @@ class GestorEvaluacionesTest {
         GestorEvaluaciones real = new GestorEvaluaciones(candidatoDAO, cuestionarioDAO, puestoDAO, evaluacionDAO, consultorDAO,
                 configuracion, exportador);
         when(candidatoDAO.buscarPorId(8L)).thenReturn(Optional.of(acosta));
-        assertTrue(real.generarClaves(List.of(8L)).getFirst().getClave().matches("[A-Z0-9]{8}"));
+        assertTrue(real.generarClaves(List.of(8L)).getFirst().getClave().matches("[A-HJ-NP-Z2-9]{8}"));
+    }
+
+    @Test
+    void lasClavesNoUsanCaracteresQueSeConfunden() {
+        // 4 claves de 8 recorren las 32 posiciones del alfabeto una vez cada una
+        when(candidatoDAO.buscarPorId(8L)).thenReturn(Optional.of(acosta));
+        String todas = String.join("", gestor.generarClaves(List.of(8L, 8L, 8L, 8L)).stream().map(CandidatoClaveDTO::getClave).toList());
+        assertEquals("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", todas);
+        assertFalse(todas.matches(".*[O0I1].*"));
     }
 
     // paso 12

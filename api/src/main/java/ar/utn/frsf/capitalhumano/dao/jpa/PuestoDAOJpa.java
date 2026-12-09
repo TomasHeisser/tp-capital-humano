@@ -25,15 +25,15 @@ public class PuestoDAOJpa extends DAOJpa<Puesto, Long> implements PuestoDAO {
         StringBuilder jpql = new StringBuilder("select p from Puesto p join fetch p.empresa e where p.fechaBaja is null");
         Map<String, Object> p = new HashMap<>();
         if (hayTexto(codigo)) {
-            jpql.append(" and upper(p.codigo) like :codigo");
+            jpql.append(" and " + sinTildes("p.codigo") + " like :codigo");
             p.put("codigo", contiene(codigo));
         }
         if (hayTexto(nombre)) {
-            jpql.append(" and upper(p.nombre) like :nombre");
+            jpql.append(" and " + sinTildes("p.nombre") + " like :nombre");
             p.put("nombre", contiene(nombre));
         }
         if (hayTexto(empresa)) {
-            jpql.append(" and upper(e.nombre) like :empresa");
+            jpql.append(" and " + sinTildes("e.nombre") + " like :empresa");
             p.put("empresa", contiene(empresa));
         }
         jpql.append(" order by p.codigo");
@@ -42,11 +42,11 @@ public class PuestoDAOJpa extends DAOJpa<Puesto, Long> implements PuestoDAO {
 
     @Override
     public boolean existeCodigo(String codigo) {
-        return existe("select count(p) from Puesto p where upper(p.codigo) = :c", Map.of("c", codigo.trim().toUpperCase()));
+        return existe("select count(p) from Puesto p where " + sinTildes("p.codigo") + " = :c", Map.of("c", normalizar(codigo)));
     }
 
     @Override
     public boolean existeNombre(String nombre) {
-        return existe("select count(p) from Puesto p where upper(p.nombre) = :n", Map.of("n", nombre.trim().toUpperCase()));
+        return existe("select count(p) from Puesto p where " + sinTildes("p.nombre") + " = :n", Map.of("n", normalizar(nombre)));
     }
 }

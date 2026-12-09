@@ -64,12 +64,38 @@ public abstract class DAOJpa<T, ID> implements DAO<T, ID> {
 
     // ayudas para armar las busquedas con filtros opcionales
 
+    // vocales con tilde (o dieresis) y su version sin tilde, en el mismo orden. La Ñ no se toca
+    private static final String CON_TILDE = "ÁÉÍÓÚÜÀÈÌÒÙ";
+    private static final String SIN_TILDE = "AEIOUUAEIOU";
+
     /**
-     * Patron para el criterio "contiene" sin distinguir mayusculas. Los % y _ que escriba el usuario
-     * se escapan (PostgreSQL usa \ como escape en LIKE), asi buscar "%" no trae todo.
+     * Para comparar un campo de texto sin distinguir mayusculas ni tildes: en la consulta la columna
+     * se pasa a mayusculas y se le sacan las tildes con translate de PostgreSQL. Lo que escribe el
+     * usuario se prepara igual con normalizar(), asi "gestion" encuentra "GESTIÓN DE PROYECTOS".
+     */
+    protected static String sinTildes(String campo) {
+        // el cast es porque Hibernate no sabe que tipo devuelve translate y el like pide texto
+        return "cast(function('translate', upper(" + campo + "), '" + CON_TILDE + "', '" + SIN_TILDE + "') as String)";
+    }
+
+    // lo mismo que sinTildes() pero en Java: sin espacios en los extremos, en mayusculas y sin tildes
+    protected static String normalizar(String texto) {
+        StringBuilder sb = new StringBuilder(texto.trim().toUpperCase());
+        for (int i = 0; i < sb.length(); i++) {
+            int pos = CON_TILDE.indexOf(sb.charAt(i));
+            if (pos >= 0) {
+                sb.setCharAt(i, SIN_TILDE.charAt(pos));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Patron para el criterio "contiene" sin distinguir mayusculas ni tildes. Los % y _ que escriba el
+     * usuario se escapan (PostgreSQL usa \ como escape en LIKE), asi buscar "%" no trae todo.
      */
     protected static String contiene(String texto) {
-        String escapado = texto.trim().toUpperCase()
+        String escapado = normalizar(texto)
                 .replace("\\", "\\\\")
                 .replace("%", "\\%")
                 .replace("_", "\\_");
