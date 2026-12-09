@@ -4,14 +4,9 @@ import ar.utn.frsf.capitalhumano.dto.*;
 import ar.utn.frsf.capitalhumano.gestor.GestorEvaluaciones;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Tag(name = "CU025 - Evaluar candidatos")
@@ -19,7 +14,6 @@ import java.util.List;
 @RequestMapping("/api/evaluaciones")
 public class EvaluacionController {
 
-    private static final MediaType XLSX = MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final GestorEvaluaciones gestor;
 
@@ -58,16 +52,10 @@ public class EvaluacionController {
         return gestor.registrarEvaluacion(e, username);
     }
 
-    // el gestor devuelve el ArchivoDTO del diagrama; aca se mandan sus bytes como descarga
-    // (.xlsx con el nombre del archivo) porque un archivo no viaja bien como JSON
-    @Operation(summary = "Descarga el Excel con los candidatos de la evaluación y sus claves")
+    // en el JSON el contenido viaja en base64; la pantalla arma el .xlsx y lo descarga
+    @Operation(summary = "Excel con los candidatos de la evaluación y sus claves (nombre y contenido en base64)")
     @GetMapping("/{id}/claves")
-    public ResponseEntity<byte[]> exportarClaves(@PathVariable("id") Long idEvaluacion) {
-        ArchivoDTO archivo = gestor.exportarClaves(idEvaluacion);
-        return ResponseEntity.ok()
-                .contentType(XLSX)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(archivo.getNombre(), StandardCharsets.UTF_8).build().toString())
-                .body(archivo.getContenido());
+    public ArchivoDTO exportarClaves(@PathVariable("id") Long idEvaluacion) {
+        return gestor.exportarClaves(idEvaluacion);
     }
 }

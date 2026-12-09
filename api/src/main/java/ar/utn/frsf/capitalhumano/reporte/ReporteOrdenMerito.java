@@ -26,6 +26,9 @@ import java.util.function.Supplier;
 @Component
 public class ReporteOrdenMerito implements EstrategiaReporte {
 
+    private static final Comparator<FilaOrdenMeritoDTO> POR_PUNTAJE =
+            Comparator.comparing(FilaOrdenMeritoDTO::getPuntaje, Comparator.reverseOrder());
+
     static final String SIN_EVALUACIONES = "Debe seleccionar al menos una evaluación";
 
     // orden en que se muestran los grupos del resto
@@ -79,7 +82,7 @@ public class ReporteOrdenMerito implements EstrategiaReporte {
             }
         }
         ordenar(ordenMerito);
-        ordenar(noAlcanzaronMinimo);
+        ordenar(noAlcanzaronMinimo, POR_PUNTAJE);
         for (int i = 0; i < ordenMerito.size(); i++) {
             ordenMerito.get(i).setPosicion(i + 1);
         }
@@ -110,11 +113,16 @@ public class ReporteOrdenMerito implements EstrategiaReporte {
      * menos accesos y por ultimo apellido y nombre.
      */
     private void ordenar(List<FilaOrdenMeritoDTO> filas) {
-        filas.sort(Comparator.comparing(FilaOrdenMeritoDTO::getPuntaje, Comparator.reverseOrder())
+        ordenar(filas, POR_PUNTAJE
                 .thenComparing(ReporteOrdenMerito::tiempo)
                 .thenComparing(FilaOrdenMeritoDTO::getCantidadAccesos, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(FilaOrdenMeritoDTO::getApellido)
                 .thenComparing(FilaOrdenMeritoDTO::getNombre));
+    }
+
+    // los que no alcanzaron el minimo van solo por puntaje descendente (como dice la secuencia del CU028)
+    private static void ordenar(List<FilaOrdenMeritoDTO> filas, Comparator<FilaOrdenMeritoDTO> criterio) {
+        filas.sort(criterio);
     }
 
     private static Duration tiempo(FilaOrdenMeritoDTO f) {

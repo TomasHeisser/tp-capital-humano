@@ -142,7 +142,7 @@ public class Cuestionario {
                 .orElse(null);
     }
 
-    // ---- chequeos de si mismo que usan los estados ----
+    // chequeos de si mismo que usan los estados
 
     public boolean superoMaxAccesos() {
         return cantidadAccesos > maxAccesos;

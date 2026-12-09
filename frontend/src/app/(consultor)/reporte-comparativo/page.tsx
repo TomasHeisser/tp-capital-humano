@@ -138,7 +138,6 @@ export default function PantallaReporteComparativo() {
         seleccion="simple"
         seleccionadas={puesto ? [puesto.id] : []}
         onSeleccion={(k) => void elegirPuesto(k[0] as number)}
-        vacio="No hay funciones para mostrar"
       />
       <Grilla<CandidatoEvaluadoDTO>
         titulo="Candidatos evaluados en la función"
@@ -156,7 +155,6 @@ export default function PantallaReporteComparativo() {
         seleccionadas={elegido === null ? [] : [elegido]}
         onSeleccion={(k) => setElegido((k[0] as number) ?? null)}
         onActivar={(c) => setElegido(c.idCuestionario)}
-        vacio={puesto ? "Ningún candidato completó la evaluación de esta función" : "Seleccione una función"}
       />
       <div className="flex justify-end gap-2.5">
         <Boton variante="primario" onClick={comparar}>

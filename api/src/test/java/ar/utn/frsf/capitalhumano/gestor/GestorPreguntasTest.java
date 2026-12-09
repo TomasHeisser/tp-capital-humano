@@ -93,7 +93,7 @@ class GestorPreguntasTest {
         return new PreguntaDTO(null, 1L, 2L, " valor ganado ", "¿el valor ganado mide el avance?", "  ", 10L, pond);
     }
 
-    // ------------------------------------------------------------------ CU020
+    // CU020
 
     @Test
     void buscarSinCriteriosTiraValidacionYNoConsulta() {
@@ -128,7 +128,7 @@ class GestorPreguntasTest {
         verify(preguntaDAO).buscarPorFiltros(null, null, "gan");
     }
 
-    // ------------------------------------------------------------------ CU022 obtener
+    // CU022 obtener
 
     @Test
     void obtenerDevuelveLasPonderacionesPorOrden() {
@@ -155,7 +155,7 @@ class GestorPreguntasTest {
         assertThrows(NoSuchElementException.class, () -> gestor.obtenerPregunta(6L));
     }
 
-    // ------------------------------------------------------------------ CU021
+    // CU021
 
     @Test
     void registrarGuardaLaPreguntaNormalizadaConSusPonderaciones() {
@@ -255,6 +255,28 @@ class GestorPreguntasTest {
     }
 
     @Test
+    void registrarConPonderacionSinOpcionLoAvisaUnaSolaVez() {
+        PreguntaDTO d = datosVF();
+        d.getPonderaciones().forEach(pd -> pd.setIdItem(null));
+        ValidacionException e = assertThrows(ValidacionException.class, () -> gestor.registrarPregunta(d));
+        assertEquals(List.of(GestorPreguntas.SIN_OPCION), e.getErrores());
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void registrarConUnFactorDeOtraCompetencia() {
+        PreguntaDTO d = datosVF();
+        d.setIdCompetencia(3L);
+        when(preguntaDAO.buscarCoincidencias(2L, "VALOR GANADO", "¿EL VALOR GANADO MIDE EL AVANCE?", null)).thenReturn(List.of());
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(tiempo));
+
+        ValidacionException e = assertThrows(ValidacionException.class, () -> gestor.registrarPregunta(d));
+
+        assertEquals(List.of("El Factor elegido no pertenece a la Competencia."), e.getErrores());
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
     void registrarDuplicadaPorNombre() {
         when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any()))
                 .thenReturn(List.of(pregunta(7L, "VALOR GANADO", "OTRO ENUNCIADO", vf)));
@@ -305,7 +327,33 @@ class GestorPreguntasTest {
         assertThrows(NoSuchElementException.class, () -> gestor.registrarPregunta(datosVF()));
     }
 
-    // ------------------------------------------------------------------ CU022
+    @Test
+    void registrarConPonderacionesNulasPorLaApiLasIgnora() {
+        when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any())).thenReturn(List.of());
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(tiempo));
+        when(opcionRespuestaDAO.buscarPorId(10L)).thenReturn(Optional.of(vf));
+        when(preguntaDAO.guardar(any())).thenReturn(true);
+        PreguntaDTO d = datosVF();
+        d.getPonderaciones().add(0, null);
+
+        assertTrue(gestor.registrarPregunta(d));
+    }
+
+    @Test
+    void siOtroUsuarioCargoLaMismaPreguntaAlMismoTiempoEsDuplicada() {
+        when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any())).thenReturn(List.of());
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(tiempo));
+        when(opcionRespuestaDAO.buscarPorId(10L)).thenReturn(Optional.of(vf));
+        when(preguntaDAO.guardar(any())).thenReturn(false);
+
+        PreguntaDuplicadaException e = assertThrows(PreguntaDuplicadaException.class, () -> gestor.registrarPregunta(datosVF()));
+
+        assertEquals("No se pudo registrar la pregunta:", e.getMessage());
+        assertEquals(List.of("Otro usuario registró una pregunta con el mismo nombre o enunciado en este factor"
+                + " mientras se cargaba este formulario."), e.getErrores());
+    }
+
+    // CU022
 
     @Test
     void modificarActualizaLosDatosYLasPonderaciones() {
@@ -387,7 +435,7 @@ class GestorPreguntasTest {
         assertThrows(NoSuchElementException.class, () -> gestor.modificarPregunta(d));
     }
 
-    // ------------------------------------------------------------------ CU023
+    // CU023
 
     @Test
     void darDeBajaMarcaLaFechaYRegistraLaAuditoria() {
@@ -421,7 +469,7 @@ class GestorPreguntasTest {
         verifyNoInteractions(gestorAuditoria);
     }
 
-    // ------------------------------------------------------------------ CU033
+    // CU033
 
     @Test
     void generarConIAPideAlAsistenteConElCatalogo() {

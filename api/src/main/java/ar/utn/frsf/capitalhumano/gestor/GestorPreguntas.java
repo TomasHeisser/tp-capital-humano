@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * CU020 Gestionar preguntas, CU021 Dar de alta, CU022 Modificar, CU023 Dar de baja
@@ -28,6 +29,7 @@ public class GestorPreguntas {
     static final String SIN_CRITERIO = "Debe ingresar al menos un criterio de búsqueda";
     static final String NO_EXISTE = "La pregunta no existe o fue dada de baja";
     static final String CORREGIR_IA = "Corrija lo siguiente:";
+    static final String SIN_OPCION = "Cada ponderación tiene que indicar a qué opción corresponde.";
 
     private static final Locale ES = Locale.forLanguageTag("es-AR");
     private static final BigDecimal DIEZ = BigDecimal.TEN;
@@ -110,6 +112,11 @@ public class GestorPreguntas {
         }
         Factor f = factorDAO.buscarPorId(datos.getIdFactor())
                 .orElseThrow(() -> new NoSuchElementException("El factor no existe"));
+        // por pantalla no pasa (el combo de factores depende de la competencia), pero por la API si
+        if (!f.getCompetencia().getId().equals(datos.getIdCompetencia())) {
+            throw new ValidacionException("No se pudo registrar la pregunta. Corrija lo siguiente:",
+                    List.of("El Factor elegido no pertenece a la Competencia."));
+        }
         OpcionRespuesta op = opcionRespuestaDAO.buscarPorId(datos.getIdOpcionRespuesta())
                 .orElseThrow(() -> new NoSuchElementException("La opción de respuesta no existe"));
         Pregunta p = new Pregunta(datos.getNombre(), datos.getEnunciado(), datos.getDescripcion(), f, op);
@@ -118,7 +125,11 @@ public class GestorPreguntas {
             p.agregarPonderacion(item, pd.getPonderacion());
         }
         controlarOpcionesPonderadas(p, op, "registrar");
-        return preguntaDAO.guardar(p);
+        // false: otro consultor cargo la misma pregunta en el factor entre el control y este momento
+        if (!preguntaDAO.guardar(p)) {
+            throw simultanea("registrar");
+        }
+        return true;
     }
 
     /**
@@ -148,7 +159,10 @@ public class GestorPreguntas {
         p.setOpcionRespuesta(op);
         actualizarPonderaciones(p, op, datos.getPonderaciones());
         controlarOpcionesPonderadas(p, op, "modificar");
-        return preguntaDAO.actualizar(p);
+        if (!preguntaDAO.actualizar(p)) {
+            throw simultanea("modificar");
+        }
+        return true;
     }
 
     /**
@@ -184,7 +198,7 @@ public class GestorPreguntas {
         return asistenteIA.generarPregunta(competencia, f, opciones);
     }
 
-    // ------------------------------------------------------------------ validaciones
+    // validaciones
 
     /** Junta todas las omisiones, longitudes excedidas y errores de ponderacion. */
     private List<String> validar(PreguntaDTO datos) {
@@ -201,7 +215,10 @@ public class GestorPreguntas {
         List<PonderacionDTO> ponderaciones = datos.getPonderaciones() == null ? List.of() : datos.getPonderaciones();
         boolean completas = !ponderaciones.isEmpty();
         for (PonderacionDTO pd : ponderaciones) {
-            if (pd.getPonderacion() == null) {
+            if (pd.getIdItem() == null) {
+                if (!errores.contains(SIN_OPCION)) errores.add(SIN_OPCION);
+                completas = false;
+            } else if (pd.getPonderacion() == null) {
                 errores.add("Debe ingresar la Ponderación de la opción " + descripcion(pd) + ".");
                 completas = false;
             } else if (pd.getPonderacion().stripTrailingZeros().scale() > 2) {
@@ -263,6 +280,11 @@ public class GestorPreguntas {
         return new PreguntaDuplicadaException("No se pudo " + operacion + " la pregunta:", List.of(mensaje));
     }
 
+    private static PreguntaDuplicadaException simultanea(String operacion) {
+        return new PreguntaDuplicadaException("No se pudo " + operacion + " la pregunta:", List.of("Otro usuario registró una"
+                + " pregunta con el mismo nombre o enunciado en este factor mientras se cargaba este formulario."));
+    }
+
     // todas las opciones del conjunto tienen que tener su ponderacion (una sola vez cada una)
     private static void controlarOpcionesPonderadas(Pregunta p, OpcionRespuesta op, String operacion) {
         long distintas = p.getPonderaciones().stream().map(pp -> pp.getItem().getId()).distinct().count();
@@ -294,6 +316,10 @@ public class GestorPreguntas {
         d.setEnunciado(mayusculas(d.getEnunciado()));
         String desc = mayusculas(d.getDescripcion());
         d.setDescripcion(desc == null || desc.isEmpty() ? null : desc);
+        // por la API puede llegar [null] en las ponderaciones: se ignoran
+        if (d.getPonderaciones() != null) {
+            d.setPonderaciones(d.getPonderaciones().stream().filter(Objects::nonNull).collect(Collectors.toCollection(ArrayList::new)));
+        }
     }
 
     private static String mayusculas(String s) {

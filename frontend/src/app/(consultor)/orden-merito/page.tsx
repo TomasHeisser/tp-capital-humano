@@ -132,11 +132,11 @@ export default function PantallaOrdenMerito() {
           datos={[textoEvaluaciones]}
         />
         <h2 className="mb-2 text-[13.5px] font-semibold">1. Orden de mérito (completos que alcanzaron el mínimo en todas las competencias)</h2>
-        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.ordenMerito} clave={clave} vacio="Ningún candidato en este grupo" />
+        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.ordenMerito} clave={clave} />
         <h2 className="mb-2 text-[13.5px] font-semibold">2. Completos que no alcanzaron el mínimo</h2>
-        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.noAlcanzaronMinimo} clave={clave} vacio="Ningún candidato en este grupo" />
+        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.noAlcanzaronMinimo} clave={clave} />
         <h2 className="mb-2 text-[13.5px] font-semibold">3. Resto de los candidatos agrupados por estado</h2>
-        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_RESTO} filas={grupos.flatMap(([, filas]) => filas)} clave={clave} vacio="Ningún candidato en este grupo" />
+        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_RESTO} filas={grupos.flatMap(([, filas]) => filas)} clave={clave} />
         <div className="no-imprimir flex justify-end gap-2.5">
           <Boton variante="primario" onClick={imprimir} autoFocus>
             Imprimir
@@ -181,7 +181,6 @@ export default function PantallaOrdenMerito() {
         seleccionadas={seleccion === null ? [] : [seleccion]}
         onSeleccion={(k) => setSeleccion((k[0] as number) ?? null)}
         onActivar={(p) => setSeleccion(p.id)}
-        vacio="No hay puestos para mostrar"
       />
       <div className="flex justify-end">
         <Boton variante="primario" disabled={!puesto} onClick={pedirEvaluaciones}>

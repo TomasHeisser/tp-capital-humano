@@ -6,9 +6,11 @@
   --color-primary-hover: #1e40af;
   --color-primary-soft: #dbeafe;
   --color-primary-softer: #eff6ff;
+  --color-primary-borde: #bfdbfe;
   --color-fondo: #f1f5f9;
   --color-tarjeta: #ffffff;
   --color-borde: #e2e8f0;
+  --color-borde-fuerte: #cbd5e1;
   --color-texto: #0f172a;
   --color-texto-menu: #334155;
   --color-muted: #64748b;
@@ -20,6 +22,7 @@
   --color-ok: #166534;
   --color-ok-fondo: #f0fdf4;
   --color-ok-borde: #bbf7d0;
+  --color-ok-fuerte: #16a34a;
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --radius-ch: 6px;
@@ -49,5 +52,14 @@ body {
   }
   body {
     background: #fff;
+  }
+}
+
+/* numeracion de las hojas impresas de los reportes ("Página 1 de 2") */
+@page {
+  @bottom-right {
+    content: "Página " counter(page) " de " counter(pages);
+    font-size: 9pt;
+    color: #64748b;
   }
 }

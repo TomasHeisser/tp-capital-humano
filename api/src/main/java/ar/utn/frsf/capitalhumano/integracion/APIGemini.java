@@ -38,10 +38,8 @@ public class APIGemini {
     }
 
     /**
-     * Pide al modelo una respuesta en JSON con los campos del esquema.
-     *
-     * @return el JSON que escribio el modelo, como texto
-     * @throws ServicioIAException si no hay conexion, se paso el tiempo o la respuesta no tiene texto
+     * Pide al modelo una respuesta en JSON con los campos del esquema y devuelve ese JSON como texto.
+     * Si no hay conexion, se pasa el tiempo o la respuesta viene sin texto, tira ServicioIAException.
      */
     public String generateContent(String prompt) {
         try {

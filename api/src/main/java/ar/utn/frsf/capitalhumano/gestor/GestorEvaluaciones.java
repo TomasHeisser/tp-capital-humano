@@ -5,6 +5,7 @@ import ar.utn.frsf.capitalhumano.dao.*;
 import ar.utn.frsf.capitalhumano.dominio.*;
 import ar.utn.frsf.capitalhumano.dto.*;
 import ar.utn.frsf.capitalhumano.excepcion.CompetenciasNoEvaluablesException;
+import ar.utn.frsf.capitalhumano.excepcion.NegocioException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import ar.utn.frsf.capitalhumano.exportacion.ExportadorClaves;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,8 @@ public class GestorEvaluaciones {
 
     static final String SIN_FILTRO = "Debe completar al menos un filtro";
     static final String NO_EVALUABLES = "Las siguientes competencias del puesto no pueden ser evaluadas:";
+    static final String CON_ACTIVOS = "Los siguientes candidatos poseen cuestionarios activos o en proceso y no pueden ser evaluados nuevamente:";
+    static final String SIN_ID = "Cada candidato tiene que venir con su identificador";
     private static final String CARACTERES_CLAVE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int LARGO_CLAVE = 8;
     private static final int MINIMO_PREGUNTAS = 2;
@@ -96,22 +99,8 @@ public class GestorEvaluaciones {
     @Transactional(readOnly = true)
     public List<CompetenciaRequeridaDTO> validarPuesto(Long idPuesto) {
         Puesto p = buscarPuesto(idPuesto);
+        controlarCompetenciasEvaluables(p);
         List<CompetenciaRequerida> requeridas = p.getCompetenciasRequeridas();
-        List<String> noEvaluables = new ArrayList<>();
-        for (CompetenciaRequerida cr : requeridas) {
-            int evaluables = 0;
-            for (Factor f : cr.getCompetencia().getFactores()) {
-                if (f.getFechaBaja() == null && f.getPreguntasActivas().size() >= MINIMO_PREGUNTAS) {
-                    evaluables++;
-                }
-            }
-            if (evaluables == 0) {
-                noEvaluables.add(cr.getCompetencia().getNombre());
-            }
-        }
-        if (!noEvaluables.isEmpty()) {
-            throw new CompetenciasNoEvaluablesException(NO_EVALUABLES, noEvaluables);
-        }
         return requeridas.stream()
                 .map(cr -> new CompetenciaRequeridaDTO(cr.getCompetencia().getId(), cr.getCompetencia().getNombre(), cr.getPonderacion()))
                 .toList();
@@ -122,6 +111,9 @@ public class GestorEvaluaciones {
     public List<CandidatoClaveDTO> generarClaves(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             throw new ValidacionException("Se debe seleccionar uno o más candidatos");
+        }
+        if (ids.stream().anyMatch(Objects::isNull)) {
+            throw new ValidacionException(SIN_ID);
         }
         List<CandidatoClaveDTO> claves = new ArrayList<>();
         for (Long idCandidato : ids) {
@@ -135,16 +127,26 @@ public class GestorEvaluaciones {
     /**
      * Paso 12: crea la evaluacion con la copia del modelo del puesto ("mismo modelo") y un
      * cuestionario Activo por candidato con las mismas claves que se mostraron. Todo en una transaccion.
+     * Antes vuelve a controlar que ningun candidato tenga un cuestionario activo o en proceso: es una
+     * validacion defensiva (por pantalla ya se hizo en el paso 6) por si se llama directo a la API o si
+     * otro consultor evaluo a alguno de estos candidatos mientras tanto. Si pasa, responde M27 (422).
      */
     @Transactional
     public EvaluacionDTO registrarEvaluacion(NuevaEvaluacionDTO datos, String username) {
         validar(datos);
         LocalDateTime ahora = reloj.get();
         Puesto p = buscarPuesto(datos.getIdPuesto());
+        // validacion defensiva del paso 6 (ver arriba); el 9.A lo controla copiarModelo
+        List<CandidatoGestionDTO> conActivos = verificarCuestionariosActivos(
+                datos.getCandidatos().stream().map(CandidatoClaveDTO::getIdCandidato).toList());
+        if (!conActivos.isEmpty()) {
+            throw new NegocioException(CON_ACTIVOS, conActivos.stream()
+                    .map(c -> c.getNroCandidato() + " " + c.getApellido() + ", " + c.getNombre()).toList());
+        }
         Consultor consultor = consultorDAO.buscarPorUsername(username)
                 .orElseThrow(() -> new NoSuchElementException("El consultor " + username + " no existe"));
         Evaluacion ev = new Evaluacion(ahora, p, consultor);
-        copiarModelo(p).forEach(ev::agregarCompetenciaEvaluada);
+        copiarModelo(p, ev);
 
         Integer porBloque = configuracion.getPreguntasPorBloque();
         Integer tiempoMaximo = configuracion.getTiempoMaximoMinutos();
@@ -176,9 +178,12 @@ public class GestorEvaluaciones {
      * Copia de las competencias del puesto con su ponderacion minima, sus factores con 2 o mas
      * preguntas activas y esas preguntas con sus opciones y ponderaciones. El cuestionario
      * se arma sobre esta copia, asi los cambios posteriores al modelo no lo afectan.
+     * Cada competencia copiada se agrega a la evaluacion en la misma vuelta, como en la secuencia.
+     * Si alguna competencia queda sin factores (9.A: le sacaron preguntas despues del paso 9),
+     * tira CompetenciasNoEvaluablesException y la transaccion deshace todo.
      */
-    private List<CompetenciaEvaluada> copiarModelo(Puesto p) {
-        List<CompetenciaEvaluada> copia = new ArrayList<>();
+    private void copiarModelo(Puesto p, Evaluacion ev) {
+        List<String> noEvaluables = new ArrayList<>();
         for (CompetenciaRequerida cr : p.getCompetenciasRequeridas()) {
             CompetenciaEvaluada ce = new CompetenciaEvaluada(cr.getCompetencia(), cr.getPonderacion());
             for (Factor f : cr.getCompetencia().getFactores()) {
@@ -192,9 +197,14 @@ public class GestorEvaluaciones {
                 }
                 ce.agregarFactor(fe);
             }
-            copia.add(ce);
+            if (ce.getFactores().isEmpty()) {
+                noEvaluables.add(cr.getCompetencia().getNombre());
+            }
+            ev.agregarCompetenciaEvaluada(ce);
         }
-        return copia;
+        if (!noEvaluables.isEmpty()) {
+            throw new CompetenciasNoEvaluablesException(NO_EVALUABLES, noEvaluables);
+        }
     }
 
     private String generarClave() {
@@ -211,6 +221,10 @@ public class GestorEvaluaciones {
         if (datos == null || datos.getIdPuesto() == null) errores.add("Se debe seleccionar una función");
         List<CandidatoClaveDTO> candidatos = datos == null || datos.getCandidatos() == null ? List.of() : datos.getCandidatos();
         if (candidatos.isEmpty()) errores.add("Se debe seleccionar uno o más candidatos");
+        // por la API puede llegar [null] o un candidato sin id
+        if (candidatos.stream().anyMatch(c -> c == null || c.getIdCandidato() == null)) {
+            throw new ValidacionException("No se pudo registrar la evaluación. Corrija lo siguiente:", List.of(SIN_ID));
+        }
         if (candidatos.stream().map(CandidatoClaveDTO::getIdCandidato).distinct().count() != candidatos.size()) {
             errores.add("Hay candidatos repetidos en la evaluación");
         }
@@ -222,6 +236,25 @@ public class GestorEvaluaciones {
         }
     }
 
+    // 9.A: cada competencia necesita al menos un factor activo con 2 o mas preguntas activas
+    private static void controlarCompetenciasEvaluables(Puesto p) {
+        List<String> noEvaluables = new ArrayList<>();
+        for (CompetenciaRequerida cr : p.getCompetenciasRequeridas()) {
+            int evaluables = 0;
+            for (Factor f : cr.getCompetencia().getFactores()) {
+                if (f.getFechaBaja() == null && f.getPreguntasActivas().size() >= MINIMO_PREGUNTAS) {
+                    evaluables++;
+                }
+            }
+            if (evaluables == 0) {
+                noEvaluables.add(cr.getCompetencia().getNombre());
+            }
+        }
+        if (!noEvaluables.isEmpty()) {
+            throw new CompetenciasNoEvaluablesException(NO_EVALUABLES, noEvaluables);
+        }
+    }
+
     private Puesto buscarPuesto(Long idPuesto) {
         return puestoDAO.buscarPorId(idPuesto)
                 .filter(p -> p.getFechaBaja() == null)
@@ -230,7 +263,8 @@ public class GestorEvaluaciones {
 
     private Candidato buscarCandidato(Long idCandidato) {
         return candidatoDAO.buscarPorId(idCandidato)
-                .orElseThrow(() -> new NoSuchElementException("El candidato " + idCandidato + " no existe"));
+                .filter(c -> c.getFechaBaja() == null)
+                .orElseThrow(() -> new NoSuchElementException("El candidato " + idCandidato + " no existe o fue dado de baja"));
     }
 
     private static boolean texto(String s) {

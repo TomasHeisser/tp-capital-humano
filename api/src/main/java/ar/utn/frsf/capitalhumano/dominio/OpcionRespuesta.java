@@ -1,5 +1,6 @@
 package ar.utn.frsf.capitalhumano.dominio;
 
+import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -8,7 +9,6 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 /**
  * Conjunto de opciones de respuesta (por ejemplo VERDADERO / FALSO).
@@ -27,7 +27,7 @@ public class OpcionRespuesta {
     @Column(name = "nombre", nullable = false, unique = true, length = 100)
     private String nombre;
 
-    @Column(name = "descripcion", length = 500)
+    @Column(name = "descripcion", nullable = false, length = 500)
     private String descripcion;
 
     @Column(name = "fecha_baja")
@@ -50,6 +50,6 @@ public class OpcionRespuesta {
         return items.stream()
                 .filter(i -> idItem.equals(i.getId()))
                 .findFirst()
-                .orElseThrow(() -> new NoSuchElementException("La opción " + idItem + " no pertenece a " + nombre));
+                .orElseThrow(() -> new ValidacionException("La opción " + idItem + " no pertenece a " + nombre));
     }
 }

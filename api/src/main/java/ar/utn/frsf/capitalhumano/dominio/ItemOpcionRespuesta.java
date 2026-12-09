@@ -26,7 +26,7 @@ public class ItemOpcionRespuesta {
     @Column(name = "orden", nullable = false)
     private Integer orden;
 
-    @Column(name = "descripcion", nullable = false, length = 500)
+    @Column(name = "descripcion", nullable = false, length = 100)
     private String descripcion;
 
     public ItemOpcionRespuesta(OpcionRespuesta opcionRespuesta, Integer orden, String descripcion) {

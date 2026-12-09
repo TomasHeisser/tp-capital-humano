@@ -37,10 +37,15 @@ public class ServicioToken {
         this.duracion = Duration.ofHours(horas);
     }
 
+    /** El del diagrama: token con el usuario y el rol (lo usa el consultor). */
     public String generarToken(String usuario, Rol rol) {
         return generarToken(usuario, rol, null);
     }
 
+    /**
+     * Sobrecarga para el candidato: ademas del usuario y el rol, el token lleva el id del
+     * cuestionario que puede completar, asi no puede responder el de otro candidato.
+     */
     public String generarToken(String usuario, Rol rol, Long idCuestionario) {
         Instant ahora = Instant.now();
         var builder = Jwts.builder()

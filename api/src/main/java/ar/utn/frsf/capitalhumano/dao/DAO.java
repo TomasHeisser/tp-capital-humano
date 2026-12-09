@@ -4,10 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * DAO generico: las operaciones que tienen todas las entidades.
- *
- * @param <T>  entidad
- * @param <ID> tipo de la clave
+ * DAO generico: las operaciones que tienen todas las entidades (T es la entidad e ID el tipo de su clave).
  */
 public interface DAO<T, ID> {
 
