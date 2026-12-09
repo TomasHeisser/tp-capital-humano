@@ -61,7 +61,12 @@ export default function PantallaEvaluarCandidatos() {
   const [evaluacion, setEvaluacion] = useState<EvaluacionDTO | null>(null);
 
   const salir = () => router.push("/principal");
-  const fallo = (e: unknown, porDefecto: string) => setErrores(e instanceof ErrorApi ? e.todos : [porDefecto]);
+  // el panel dice "No se puede buscar:" solo si el error vino del boton Buscar
+  const [deBusqueda, setDeBusqueda] = useState(false);
+  const fallo = (e: unknown, porDefecto: string, busqueda = false) => {
+    setDeBusqueda(busqueda);
+    setErrores(e instanceof ErrorApi ? e.todos : [porDefecto]);
+  };
 
   // paso 3: buscar candidatos
   const buscarCandidatos = async (e: FormEvent) => {
@@ -76,7 +81,7 @@ export default function PantallaEvaluarCandidatos() {
       setEncontrados(lista);
       setMarcadosBusqueda([]);
     } catch (err) {
-      fallo(err, "No se pudo realizar la búsqueda");
+      fallo(err, "No se pudo realizar la búsqueda", true);
     }
   };
 
@@ -136,7 +141,7 @@ export default function PantallaEvaluarCandidatos() {
       setPuesto(null);
       setCompetencias([]);
     } catch (err) {
-      fallo(err, "No se pudo realizar la búsqueda");
+      fallo(err, "No se pudo realizar la búsqueda", true);
     }
   };
 
@@ -209,7 +214,7 @@ export default function PantallaEvaluarCandidatos() {
       {paso === 1 && (
         <>
           <TituloPantalla titulo="Evaluar candidatos – Búsqueda de candidatos" subtitulo={subtitulo} />
-          <PanelErrores errores={errores} />
+          <PanelErrores busqueda={deBusqueda} errores={errores} />
           <Tarjeta>
             <form onSubmit={buscarCandidatos} noValidate>
               <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">
@@ -260,7 +265,7 @@ export default function PantallaEvaluarCandidatos() {
         <>
           <TituloPantalla titulo="Evaluar candidatos – Evaluación de candidatos" subtitulo={subtitulo} />
           <p className="mb-3 text-[12.5px] text-muted">Candidatos seleccionados: {aEvaluar.map(nombreCompleto).join(" – ")}</p>
-          <PanelErrores errores={errores} />
+          <PanelErrores busqueda={deBusqueda} errores={errores} />
           <Tarjeta>
             <form onSubmit={buscarPuestos} noValidate>
               <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">

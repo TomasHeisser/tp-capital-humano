@@ -29,7 +29,7 @@ public class PreguntaDAOJpa extends DAOJpa<Pregunta, Long> implements PreguntaDA
             par.put("factor", idFactor);
         }
         if (hayTexto(nombre)) {
-            jpql.append(" and upper(p.nombre) like :nombre");
+            jpql.append(" and " + sinTildes("p.nombre") + " like :nombre");
             par.put("nombre", contiene(nombre));
         }
         jpql.append(" order by c.nombre, f.nroOrden, p.nombre");
@@ -39,11 +39,11 @@ public class PreguntaDAOJpa extends DAOJpa<Pregunta, Long> implements PreguntaDA
     @Override
     public List<Pregunta> buscarCoincidencias(Long idFactor, String nombre, String enunciado, Long idExcluir) {
         StringBuilder jpql = new StringBuilder("select p from Pregunta p where p.factor.id = :factor and p.fechaBaja is null"
-                + " and (upper(p.nombre) = :nombre or upper(p.enunciado) = :enunciado)");
+                + " and (" + sinTildes("p.nombre") + " = :nombre or " + sinTildes("p.enunciado") + " = :enunciado)");
         Map<String, Object> par = new HashMap<>();
         par.put("factor", idFactor);
-        par.put("nombre", nombre == null ? "" : nombre.trim().toUpperCase());
-        par.put("enunciado", enunciado == null ? "" : enunciado.trim().toUpperCase());
+        par.put("nombre", nombre == null ? "" : normalizar(nombre));
+        par.put("enunciado", enunciado == null ? "" : normalizar(enunciado));
         if (idExcluir != null) {
             jpql.append(" and p.id <> :excluir");
             par.put("excluir", idExcluir);

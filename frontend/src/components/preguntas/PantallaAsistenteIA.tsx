@@ -5,6 +5,7 @@ import Boton from "@/components/Boton";
 import Combo from "@/components/Combo";
 import Dialogo from "@/components/Dialogo";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import { api, ErrorApi } from "@/lib/api";
 import { M24 } from "@/lib/mensajes";
 import type { CompetenciaDTO, PreguntaDTO, SolicitudIADTO } from "@/lib/tipos";
@@ -27,8 +28,7 @@ export default function PantallaAsistenteIA({ competencias, idCompetencia: compI
   const [idCompetencia, setIdCompetencia] = useState(compInicial);
   const [idFactor, setIdFactor] = useState(factorInicial);
   const factores = useFactores(idCompetencia);
-  const [errores, setErrores] = useState<string[]>([]);
-  const [mensaje, setMensaje] = useState<string | undefined>();
+  const { errores, setErrores, mensaje, setMensaje, hay, corregir } = useErrores();
   const [generando, setGenerando] = useState(false);
   const [errorServicio, setErrorServicio] = useState<string | null>(null);
   // si cancela mientras se genera, la respuesta que llega despues se ignora
@@ -88,19 +88,23 @@ export default function PantallaAsistenteIA({ competencias, idCompetencia: compI
             onCambio={(v) => {
               setIdCompetencia(v);
               setIdFactor("");
+              corregir("Competencia");
             }}
             opciones={competencias.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
-            error={errores.some((e) => e.includes("Competencia"))}
+            error={hay("Competencia")}
             autoFocus
           />
           <Combo
             id="ia-factor"
             etiqueta="Factor"
             valor={idFactor}
-            onCambio={setIdFactor}
+            onCambio={(v) => {
+              setIdFactor(v);
+              corregir("Factor");
+            }}
             opciones={factores.map((f) => ({ valor: String(f.id), texto: f.nombre }))}
             vacio={idCompetencia ? "Seleccione..." : "Seleccione competencia primero"}
-            error={errores.some((e) => e.includes("Factor"))}
+            error={hay("Factor")}
           />
           {generando && (
             <p role="status" className="flex items-center gap-2.5 text-[13px] text-muted">

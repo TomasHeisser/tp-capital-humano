@@ -19,26 +19,27 @@ import type { EvaluacionDTO, FilaOrdenMeritoDTO, OrdenMeritoDTO, PuestoEstadisti
 const estado = (e: string) => e.replace("_", " ");
 
 const COMUNES: Columna<FilaOrdenMeritoDTO>[] = [
-  { titulo: "Tipo doc.", valor: (f) => f.tipoDocumento, clase: "w-20" },
-  { titulo: "Nro doc.", valor: (f) => f.nroDocumento, clase: "w-28" },
-  { titulo: "Apellido", valor: (f) => f.apellido },
-  { titulo: "Nombre", valor: (f) => f.nombre },
+  { titulo: "Tipo doc.", valor: (f) => f.tipoDocumento, clase: "w-[7%]" },
+  { titulo: "Nro doc.", valor: (f) => f.nroDocumento, clase: "w-[12%]" },
+  { titulo: "Apellido", valor: (f) => f.apellido, clase: "w-[13%]" },
+  { titulo: "Nombre", valor: (f) => f.nombre, clase: "w-[11%]" },
 ];
 
+// los dos primeros grupos usan las mismas columnas: con anchos en % quedan alineadas
 const COLUMNAS_COMPLETOS: Columna<FilaOrdenMeritoDTO>[] = [
   ...COMUNES,
-  { titulo: "Puntaje", valor: (f) => puntaje(f.puntaje), clase: "w-20" },
-  { titulo: "Fecha inicio", valor: (f) => fechaHora(f.fechaInicio), clase: "w-36" },
-  { titulo: "Fecha fin / Último ingreso", valor: (f) => fechaHora(f.fechaFin ?? f.ultimoIngreso), clase: "w-44" },
-  { titulo: "Accesos", valor: (f) => numero(f.cantidadAccesos), clase: "w-20" },
+  { titulo: "Puntaje", valor: (f) => puntaje(f.puntaje), clase: "w-[11%]" },
+  { titulo: "Fecha inicio", valor: (f) => fechaHora(f.fechaInicio), clase: "w-[17%]" },
+  { titulo: "Fecha fin / Último ingreso", valor: (f) => fechaHora(f.fechaFin ?? f.ultimoIngreso), clase: "w-[17%]" },
+  { titulo: "Accesos", valor: (f) => numero(f.cantidadAccesos), clase: "w-[12%]" },
 ];
 
 const COLUMNAS_RESTO: Columna<FilaOrdenMeritoDTO>[] = [
-  { titulo: "Estado", valor: (f) => estado(f.estado), clase: "w-32" },
+  { titulo: "Estado", valor: (f) => estado(f.estado) },
   ...COMUNES,
-  { titulo: "Fecha inicio", valor: (f) => fechaHora(f.fechaInicio), clase: "w-36" },
-  { titulo: "Último ingreso", valor: (f) => fechaHora(f.ultimoIngreso), clase: "w-36" },
-  { titulo: "Accesos", valor: (f) => numero(f.cantidadAccesos), clase: "w-20" },
+  { titulo: "Fecha inicio", valor: (f) => fechaHora(f.fechaInicio) },
+  { titulo: "Último ingreso", valor: (f) => fechaHora(f.ultimoIngreso) },
+  { titulo: "Accesos", valor: (f) => numero(f.cantidadAccesos) },
 ];
 
 const clave = (f: FilaOrdenMeritoDTO) => `${f.tipoDocumento}-${f.nroDocumento}-${f.estado}-${f.fechaInicio ?? ""}`;
@@ -60,6 +61,8 @@ export default function PantallaOrdenMerito() {
   const [errorEleccion, setErrorEleccion] = useState<string[]>([]);
   const [reporte, setReporte] = useState<OrdenMeritoDTO | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
+  // el panel dice "No se puede buscar:" solo si el error vino del boton Buscar
+  const [deBusqueda, setDeBusqueda] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
   const puesto = puestos.find((p) => p.id === seleccion) ?? null;
@@ -76,6 +79,7 @@ export default function PantallaOrdenMerito() {
       setPuestos(await api.get<PuestoEstadisticaDTO[]>("/api/reportes/puestos", { codigo, nombre, empresa }));
       setSeleccion(null);
     } catch (err) {
+      setDeBusqueda(true);
       setErrores(err instanceof ErrorApi ? err.todos : ["No se pudo realizar la búsqueda"]);
     }
   };
@@ -94,6 +98,7 @@ export default function PantallaOrdenMerito() {
       setErrorEleccion([]);
       setEligiendo(true);
     } catch (err) {
+      setDeBusqueda(false);
       setErrores(err instanceof ErrorApi ? err.todos : ["No se pudieron obtener las evaluaciones"]);
     }
   };
@@ -132,11 +137,11 @@ export default function PantallaOrdenMerito() {
           datos={[textoEvaluaciones]}
         />
         <h2 className="mb-2 text-[13.5px] font-semibold">1. Orden de mérito (completos que alcanzaron el mínimo en todas las competencias)</h2>
-        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.ordenMerito} clave={clave} />
+        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.ordenMerito} clave={clave} compacta />
         <h2 className="mb-2 text-[13.5px] font-semibold">2. Completos que no alcanzaron el mínimo</h2>
-        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.noAlcanzaronMinimo} clave={clave} />
+        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_COMPLETOS} filas={reporte.noAlcanzaronMinimo} clave={clave} compacta />
         <h2 className="mb-2 text-[13.5px] font-semibold">3. Resto de los candidatos agrupados por estado</h2>
-        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_RESTO} filas={grupos.flatMap(([, filas]) => filas)} clave={clave} />
+        <Grilla<FilaOrdenMeritoDTO> columnas={COLUMNAS_RESTO} filas={grupos.flatMap(([, filas]) => filas)} clave={clave} compacta />
         <div className="no-imprimir flex justify-end gap-2.5">
           <Boton variante="primario" onClick={imprimir} autoFocus>
             Imprimir
@@ -150,7 +155,7 @@ export default function PantallaOrdenMerito() {
   return (
     <>
       <TituloPantalla titulo="Orden de mérito" subtitulo="Reportes > Orden de mérito" />
-      <PanelErrores errores={errores} />
+      <PanelErrores busqueda={deBusqueda} errores={errores} />
       <Tarjeta>
         <form onSubmit={buscar} noValidate>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">

@@ -8,6 +8,7 @@ import Combo from "@/components/Combo";
 import Dialogo from "@/components/Dialogo";
 import Grilla from "@/components/Grilla";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import Tarjeta from "@/components/Tarjeta";
 import TituloPantalla from "@/components/TituloPantalla";
 import { api, ErrorApi } from "@/lib/api";
@@ -31,8 +32,7 @@ export default function PantallaAltaFactor() {
   const [nroOrden, setNroOrden] = useState("");
   const [libres, setLibres] = useState<number[]>([]);
   const [actuales, setActuales] = useState<FactorDTO[]>([]);
-  const [mensaje, setMensaje] = useState<string | undefined>();
-  const [errores, setErrores] = useState<string[]>([]);
+  const { mensaje, setMensaje, errores, setErrores, hay, corregir } = useErrores();
   const [creado, setCreado] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -59,7 +59,7 @@ export default function PantallaAltaFactor() {
     } catch (e) {
       setErrores(e instanceof ErrorApi ? e.todos : ["No se pudieron cargar los números de orden"]);
     }
-  }, []);
+  },[setErrores]);
 
   const elegirCompetencia = (id: string) => {
     setIdCompetencia(id);
@@ -117,7 +117,6 @@ export default function PantallaAltaFactor() {
     setTimeout(() => campoCodigo.current?.focus(), 0);
   };
 
-  const hay = (...partes: string[]) => errores.some((x) => partes.some((p) => x.includes(p)));
   // si el elegido ya no esta libre se sigue mostrando, asi se ve cual fallo
   const opcionesOrden = nroOrden && !libres.includes(Number(nroOrden)) ? [Number(nroOrden), ...libres] : libres;
 
@@ -128,14 +127,14 @@ export default function PantallaAltaFactor() {
       <Tarjeta>
         <form onSubmit={aceptar} noValidate>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">
-            <CampoTexto ref={campoCodigo} id="codigo" etiqueta="Código" valor={codigo} onCambio={setCodigo} maxLength={20} mayusculas autoFocus error={hay("el Código", "El Código", "con el código")} />
-            <CampoTexto id="nombre" etiqueta="Nombre" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas error={hay("el Nombre", "El Nombre", "con el nombre")} />
-            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={setDescripcion} maxLength={500} mayusculas multilinea error={hay("la Descripción", "La Descripción")} className="lg:col-span-2" />
+            <CampoTexto ref={campoCodigo} id="codigo" etiqueta="Código" valor={codigo} onCambio={(v) => { setCodigo(v); corregir("el Código", "El Código", "con el código"); }} maxLength={20} mayusculas autoFocus error={hay("el Código", "El Código", "con el código")} />
+            <CampoTexto id="nombre" etiqueta="Nombre" valor={nombre} onCambio={(v) => { setNombre(v); corregir("el Nombre", "El Nombre", "con el nombre"); }} maxLength={100} mayusculas error={hay("el Nombre", "El Nombre", "con el nombre")} />
+            <CampoTexto id="descripcion" etiqueta="Descripción" valor={descripcion} onCambio={(v) => { setDescripcion(v); corregir("la Descripción", "La Descripción"); }} maxLength={500} mayusculas multilinea error={hay("la Descripción", "La Descripción")} className="lg:col-span-2" />
             <Combo
               id="competencia"
               etiqueta="Competencia"
               valor={idCompetencia}
-              onCambio={elegirCompetencia}
+              onCambio={(v) => { elegirCompetencia(v); corregir("la Competencia", "competencia elegida"); }}
               opciones={competencias.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
               error={hay("la Competencia", "competencia elegida")}
             />
@@ -143,7 +142,7 @@ export default function PantallaAltaFactor() {
               id="nroOrden"
               etiqueta="Nro de orden"
               valor={nroOrden}
-              onCambio={setNroOrden}
+              onCambio={(v) => { setNroOrden(v); corregir("Nro de orden", "nro de orden"); }}
               opciones={opcionesOrden.map((n) => ({ valor: String(n), texto: String(n) }))}
               vacio="Seleccione nro libre..."
               disabled={!idCompetencia}

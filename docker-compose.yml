@@ -1,6 +1,8 @@
 # Base de datos local del sistema (PostgreSQL 16).
 # Los scripts de db/ corren solo la primera vez que se crea el volumen.
-# Para volver a cargar el seed: docker compose down -v && docker compose up -d
+# Para volver a cargar el seed (dos comandos, uno despues del otro):
+#   docker compose down -v
+#   docker compose up -d --wait
 services:
   db:
     image: postgres:16

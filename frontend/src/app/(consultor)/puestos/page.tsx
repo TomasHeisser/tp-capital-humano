@@ -71,7 +71,7 @@ export default function PantallaGestionarPuestos() {
   return (
     <>
       <TituloPantalla titulo="Gestionar puestos" subtitulo="Puestos" />
-      <PanelErrores errores={errores} />
+      <PanelErrores busqueda errores={errores} />
       <Tarjeta>
         <form onSubmit={enviar} noValidate>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">

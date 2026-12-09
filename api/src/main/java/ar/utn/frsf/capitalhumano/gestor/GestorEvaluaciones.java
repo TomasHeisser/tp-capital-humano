@@ -29,7 +29,8 @@ public class GestorEvaluaciones {
     static final String NO_EVALUABLES = "Las siguientes competencias del puesto no pueden ser evaluadas:";
     static final String CON_ACTIVOS = "Los siguientes candidatos poseen cuestionarios activos o en proceso y no pueden ser evaluados nuevamente:";
     static final String SIN_ID = "Cada candidato tiene que venir con su identificador";
-    private static final String CARACTERES_CLAVE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    // sin O, 0, I ni 1, que se confunden al leer la clave impresa o en el Excel
+    private static final String CARACTERES_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int LARGO_CLAVE = 8;
     private static final int MINIMO_PREGUNTAS = 2;
 

@@ -66,7 +66,7 @@ export default function PantallaGestionarCompetencias() {
   return (
     <>
       <TituloPantalla titulo="Gestionar competencias" subtitulo="Competencias" />
-      <PanelErrores errores={errores} />
+      <PanelErrores busqueda errores={errores} />
       <Tarjeta>
         <form onSubmit={enviar} noValidate>
           <CampoTexto id="nombre" etiqueta="Nombre de competencia" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas autoFocus />

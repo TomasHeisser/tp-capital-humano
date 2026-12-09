@@ -1,8 +1,10 @@
 -- Capit@l Humano: datos de prueba (generados con ids fijos para que los ejemplos del README funcionen).
--- Cuestionarios en todos los estados. Los que tienen que seguir vivos para la demo (LÓPEZ, DÍAZ y MARTÍNEZ)
--- usan fechas relativas a la hora en que se corre el seed: volver a correrlo antes de cada demo.
+-- Cuestionarios en todos los estados. Los que tienen que seguir vivos para la prueba (LÓPEZ, DÍAZ y MARTÍNEZ)
+-- usan fechas relativas a la hora en que se corre el seed: volver a correrlo antes de cada prueba.
 -- Los puntajes guardados salen de las respuestas cargadas (factor = suma / 2, competencia = promedio de factores).
 
+-- en UTF-8 aunque la consola use otra codificacion (psql en Windows)
+SET client_encoding = 'UTF8';
 SET TIME ZONE 'America/Argentina/Buenos_Aires';
 BEGIN;
 

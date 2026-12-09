@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Boton from "@/components/Boton";
 import Dialogo from "@/components/Dialogo";
 import PanelErrores from "@/components/PanelErrores";
+import { useErrores } from "@/lib/useErrores";
 import Tarjeta from "@/components/Tarjeta";
 import TituloPantalla from "@/components/TituloPantalla";
 import FormularioPregunta, { aDTO, aModelo, MODELO_VACIO, type FormularioPreguntaRef, type ModeloPregunta } from "@/components/preguntas/FormularioPregunta";
@@ -24,8 +25,7 @@ export default function PantallaModificarPregunta() {
   const [competencias, setCompetencias] = useState<CompetenciaDTO[]>([]);
   const [opciones, setOpciones] = useState<OpcionRespuestaDTO[]>([]);
   const [modelo, setModelo] = useState<ModeloPregunta>(MODELO_VACIO);
-  const [mensaje, setMensaje] = useState<string | undefined>();
-  const [errores, setErrores] = useState<string[]>([]);
+  const { mensaje, setMensaje, errores, setErrores, corregir } = useErrores();
   const [cargada, setCargada] = useState(false);
   const [terminada, setTerminada] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -42,7 +42,7 @@ export default function PantallaModificarPregunta() {
         setTimeout(() => formulario.current?.enfocarNombre(), 0);
       })
       .catch((e) => setErrores(e instanceof ErrorApi ? e.todos : ["No se pudo obtener la pregunta"]));
-  }, [id]);
+  }, [id, setErrores]);
 
   const aceptar = async (e: FormEvent) => {
     e.preventDefault();
@@ -81,6 +81,7 @@ export default function PantallaModificarPregunta() {
             competencias={competencias}
             opciones={opciones}
             errores={errores}
+            onCorregir={corregir}
             soloLecturaCompetencia
           />
           <div className="mt-[18px] flex justify-end gap-2.5">

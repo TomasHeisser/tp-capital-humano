@@ -66,7 +66,7 @@ export default function PantallaGestionarOpcionesRespuesta() {
   return (
     <>
       <TituloPantalla titulo="Gestionar opciones de respuesta" subtitulo="Opciones de respuesta" />
-      <PanelErrores errores={errores} />
+      <PanelErrores busqueda errores={errores} />
       <Tarjeta>
         <form onSubmit={enviar} noValidate>
           <CampoTexto id="nombre" etiqueta="Nombre de la opción de respuesta" valor={nombre} onCambio={setNombre} maxLength={100} mayusculas autoFocus />

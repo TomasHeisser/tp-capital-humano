@@ -25,17 +25,17 @@ public class CompetenciaDAOJpa extends DAOJpa<Competencia, Long> implements Comp
         if (!hayTexto(nombre)) {
             return buscarTodos();
         }
-        return consultar("select c from Competencia c where c.fechaBaja is null and upper(c.nombre) like :n order by c.nombre",
+        return consultar("select c from Competencia c where c.fechaBaja is null and " + sinTildes("c.nombre") + " like :n order by c.nombre",
                 Map.of("n", contiene(nombre)));
     }
 
     @Override
     public boolean existeCodigo(String codigo) {
-        return existe("select count(c) from Competencia c where upper(c.codigo) = :c", Map.of("c", codigo.trim().toUpperCase()));
+        return existe("select count(c) from Competencia c where " + sinTildes("c.codigo") + " = :c", Map.of("c", normalizar(codigo)));
     }
 
     @Override
     public boolean existeNombre(String nombre) {
-        return existe("select count(c) from Competencia c where upper(c.nombre) = :n", Map.of("n", nombre.trim().toUpperCase()));
+        return existe("select count(c) from Competencia c where " + sinTildes("c.nombre") + " = :n", Map.of("n", normalizar(nombre)));
     }
 }
