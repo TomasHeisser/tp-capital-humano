@@ -142,7 +142,8 @@ public class GestorEvaluaciones {
                 datos.getCandidatos().stream().map(CandidatoClaveDTO::getIdCandidato).toList());
         if (!conActivos.isEmpty()) {
             throw new NegocioException(CON_ACTIVOS, conActivos.stream()
-                    .map(c -> c.getNroCandidato() + " " + c.getApellido() + ", " + c.getNombre()).toList());
+                    .map(c -> c.getNroCandidato() + " " + c.getApellido() + ", " + c.getNombre()
+                            + " (" + c.getTipoDocumento() + " " + c.getNroDocumento() + ")").toList());
         }
         Consultor consultor = consultorDAO.buscarPorUsername(username)
                 .orElseThrow(() -> new NoSuchElementException("El consultor " + username + " no existe"));

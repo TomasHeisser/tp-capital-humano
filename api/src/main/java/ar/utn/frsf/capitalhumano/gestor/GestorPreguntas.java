@@ -280,7 +280,7 @@ public class GestorPreguntas {
         return new PreguntaDuplicadaException("No se pudo " + operacion + " la pregunta:", List.of(mensaje));
     }
 
-    // compara como la consulta de coincidencias del DAO: sin espacios en los extremos, sin mayusculas ni tildes (la Ñ cuenta)
+    // compara como la consulta de coincidencias del DAO: sin espacios en los extremos, sin mayusculas ni tildes (la enie cuenta)
     static boolean mismoTexto(String a, String b) {
         return a != null && b != null && sinTildesTexto(a).equals(sinTildesTexto(b));
     }

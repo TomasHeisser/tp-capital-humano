@@ -302,7 +302,8 @@ class GestorEvaluacionesTest {
         NegocioException e = assertThrows(NegocioException.class, () -> gestor.registrarEvaluacion(datos, "JPEREZ"));
 
         assertEquals(GestorEvaluaciones.CON_ACTIVOS, e.getMessage());
-        assertEquals(List.of("1008 ACOSTA, MARTÍN"), e.getErrores());
+        // igual que la lista del paso 6 en la pantalla
+        assertEquals(List.of("1008 ACOSTA, MARTÍN (DNI 33444555)"), e.getErrores());
         verify(evaluacionDAO, never()).guardar(any());
     }
 

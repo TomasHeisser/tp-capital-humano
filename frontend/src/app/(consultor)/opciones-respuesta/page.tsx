@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Boton from "@/components/Boton";
 import CampoTexto from "@/components/CampoTexto";
 import Dialogo from "@/components/Dialogo";
+import Etiqueta from "@/components/Etiqueta";
 import Grilla from "@/components/Grilla";
 import PanelErrores from "@/components/PanelErrores";
 import Tarjeta from "@/components/Tarjeta";
@@ -90,7 +91,7 @@ export default function PantallaGestionarOpcionesRespuesta() {
 
       <Grilla<OpcionRespuestaDTO>
         columnas={[
-          { titulo: "Nombre", valor: (o) => o.nombre, clase: "w-[34%]" },
+          { titulo: "Nombre", valor: (o) => <Etiqueta>{o.nombre}</Etiqueta>, clase: "w-[34%]" },
           { titulo: "Descripción", valor: (o) => o.descripcion ?? "" },
         ]}
         filas={opciones}

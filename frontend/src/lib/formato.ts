@@ -1,5 +1,4 @@
 // Formatos de pantalla (locale es-AR): fechas dd/mm/aaaa, hora HH:mm y puntajes con coma.
-import type { EstadoCuestionario } from "./tipos";
 
 const SIN_DATO = "—";
 
@@ -32,16 +31,4 @@ export function puntaje(valor: number | null | undefined): string {
 
 export function numero(valor: number | null | undefined): string {
   return valor === null || valor === undefined ? SIN_DATO : String(valor);
-}
-
-const ESTADOS: Record<EstadoCuestionario, string> = {
-  ACTIVO: "Activo",
-  EN_PROCESO: "En proceso",
-  COMPLETO: "Completo",
-  INCOMPLETO: "Incompleto",
-  SIN_CONTESTAR: "Sin contestar",
-};
-
-export function estado(e: string): string {
-  return ESTADOS[e as EstadoCuestionario] ?? e;
 }

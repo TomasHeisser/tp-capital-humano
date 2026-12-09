@@ -1,6 +1,6 @@
 # Capit@l Humano
 
-[![CI](https://github.com/TomasHeisser/tp-capital-humano/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/TomasHeisser/tp-capital-humano/actions/workflows/ci.yml)
+[![CI](https://github.com/TomasHeisser/tp-capital-humano/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TomasHeisser/tp-capital-humano/actions/workflows/ci.yml)
 
 Sistema web de evaluación de candidatos por competencias para la consultora de RR.HH. Capit@l Humano.
 Trabajo práctico de **Diseño de Sistemas** y **Desarrollo de Software** – UTN FRSF, 2026 – **Grupo 32**.
@@ -207,7 +207,7 @@ Windows: `.\mvnw.cmd verify` · Linux o Mac: `./mvnw verify` (desde `api/`).
   cobertura de líneas** (si no, la compilación falla). El reporte queda en `api/target/site/jacoco/index.html`.
 
 La CI de GitHub Actions (`.github/workflows/ci.yml`, el distintivo de arriba) corre `./mvnw verify` (con los tests de
-integración, porque GitHub trae Docker) y `npm ci` + `npm run build` en cada pull request y en cada push a `develop` y `main`.
+integración, porque GitHub trae Docker) y `npm ci` + `npm run lint` + `npm run build` en cada pull request y en cada push a `develop` y `main`.
 
 ---
 
@@ -215,7 +215,7 @@ integración, porque GitHub trae Docker) y `npm ci` + `npm run build` en cada pu
 
 Solo para correr local (vienen en el LDAP embebido y en el seed).
 
-**Consultores** (Ingresar como usuario):
+**Consultores** (Ingresar como usuario consultor):
 
 | Usuario | Contraseña |
 | --- | --- |
@@ -294,8 +294,9 @@ Modificar y eliminar puestos, competencias, factores y opciones de respuesta (CU
 Todas las rutas salvo el login piden el encabezado `Authorization: Bearer <token>`. Las de `/api/cuestionarios/{id}`
 son solo del candidato dueño de ese cuestionario; el resto, del consultor. Los errores vuelven como
 `{ "mensaje": "...", "errores": [...] }` con código 400 (validación, incluidos los códigos y nombres repetidos de
-puestos, competencias, factores y opciones de respuesta), 404 (no existe), 405 (método no permitido en esa ruta),
-409 (pregunta duplicada, M20), 422 (regla de negocio) o 503 (servicio de IA).
+puestos, competencias, factores y opciones de respuesta), 401 (sin token o vencido: "Debe iniciar sesión para
+continuar"), 403 (sin permiso: otro rol o el cuestionario de otro candidato), 404 (no existe), 405 (método no
+permitido en esa ruta), 409 (pregunta duplicada, M20), 422 (regla de negocio) o 503 (servicio de IA).
 
 Las búsquedas por texto (criterio "contiene") y los controles de código o nombre repetido no distinguen mayúsculas ni
 tildes: `gestion` encuentra GESTIÓN DE PROYECTOS y no se puede dar de alta LIDER DE PROYECTO si ya existe LÍDER DE PROYECTO.
@@ -326,7 +327,9 @@ Algunos detalles:
   base64. La pantalla arma el archivo y el navegador pregunta dónde guardarlo.
 - `POST /api/evaluaciones` vuelve a controlar que ningún candidato tenga un cuestionario activo o en proceso. Por
   pantalla eso ya se controló en el paso 6; es una validación defensiva por si se llama directo a la API o si otro
-  consultor evaluó a alguno de esos candidatos mientras tanto. Si pasa, responde 422 con M27.
+  consultor evaluó a alguno de esos candidatos mientras tanto. Si pasa, responde 422 con M27 y la pantalla muestra
+  el mismo aviso que en el paso 6; si mientras tanto le sacaron preguntas al modelo del puesto, el 422 trae M28 y sale
+  el aviso del 9.A.
 - En el CU006 la pantalla manda un `id` propio en `POST /api/candidatos/importacion?id=...`. Mientras importa, consulta
   `GET /api/candidatos/importacion/{id}` (filas procesadas y total) para la barra de avance. Cancelar hace
   `DELETE /api/candidatos/importacion/{id}`: el backend corta en la fila siguiente y deshace todo (no queda ningún
@@ -335,6 +338,9 @@ Algunos detalles:
   no llegó completo."), sin importar nada. Sin `id` la importación funciona igual, pero no se puede seguir ni cancelar. Estos dos endpoints (y el `AvanceImportacionDTO`) son un
   agregado al diseño entregado, para la barra de avance y el cancelar que pide el enunciado; `importar(archivo)` sigue
   igual que en el diagrama de clases.
+- Dos métodos privados tienen una firma distinta a la del diagrama de clases: `GestorEvaluaciones.copiarModelo(p, ev)`
+  recibe también la evaluación y le agrega cada competencia copiada en la misma vuelta, como en la secuencia del CU025,
+  y `GestorPuestos.validar(datos, empresa)` recibe la empresa ya buscada para no consultarla dos veces.
 - En el CU028, `ReporteOrdenMerito` tiene el `ordenar(filas)` del diagrama (mayor puntaje, menor tiempo, menos
   accesos, apellido y nombre) y una sobrecarga privada `ordenar(filas, criterio)` para la lista de los que no alcanzaron
   el mínimo, que la secuencia ordena solo por puntaje.

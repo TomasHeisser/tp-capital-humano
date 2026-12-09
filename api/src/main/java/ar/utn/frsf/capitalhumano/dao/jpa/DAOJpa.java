@@ -64,7 +64,7 @@ public abstract class DAOJpa<T, ID> implements DAO<T, ID> {
 
     // ayudas para armar las busquedas con filtros opcionales
 
-    // vocales con tilde (o dieresis) y su version sin tilde, en el mismo orden. La Ñ no se toca
+    // vocales con tilde (o dieresis) y su version sin tilde, en el mismo orden. La enie no se toca
     private static final String CON_TILDE = "ÁÉÍÓÚÜÀÈÌÒÙ";
     private static final String SIN_TILDE = "AEIOUUAEIOU";
 

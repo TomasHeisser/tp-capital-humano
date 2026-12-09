@@ -32,13 +32,16 @@ public class FiltroJwt extends OncePerRequestFilter {
         String encabezado = request.getHeader("Authorization");
         if (encabezado != null && encabezado.startsWith("Bearer ")) {
             String token = encabezado.substring(7);
-            servicioToken.obtenerUsuario(token).ifPresent(usuario -> {
-                String rol = servicioToken.obtenerRol(token).map(Enum::name).orElse("");
-                var auth = new UsernamePasswordAuthenticationToken(usuario, null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + rol)));
-                auth.setDetails(servicioToken.obtenerIdCuestionario(token).orElse(null));
-                SecurityContextHolder.getContext().setAuthentication(auth);
-            });
+            // primero se valida (firma y vencimiento); si no es valido no se autentica y en las rutas protegidas Spring responde 401
+            if (servicioToken.validarToken(token)) {
+                servicioToken.obtenerUsuario(token).ifPresent(usuario -> {
+                    String rol = servicioToken.obtenerRol(token).map(Enum::name).orElse("");
+                    var auth = new UsernamePasswordAuthenticationToken(usuario, null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + rol)));
+                    auth.setDetails(servicioToken.obtenerIdCuestionario(token).orElse(null));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                });
+            }
         }
         chain.doFilter(request, response);
     }
