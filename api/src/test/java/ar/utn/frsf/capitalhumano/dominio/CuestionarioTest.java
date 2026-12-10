@@ -17,6 +17,11 @@ class CuestionarioTest {
 
     private Cuestionario c;
 
+    // el cuestionario solo se puede iniciar despues de ingresar (paso 1 del CU026, que cuenta el acceso)
+    private static void yaIngreso(Cuestionario q) {
+        q.setCantidadAccesos(1);
+    }
+
     @BeforeEach
     void setUp() {
         // 5 por bloque, 120 minutos, 7 dias de vigencia, 5 accesos
@@ -60,6 +65,7 @@ class CuestionarioTest {
     void iniciarPasaAEnProcesoGuardaFechaInicioYBloques() {
         LocalDateTime ahora = CREACION.plusHours(2);
         BloqueCuestionario b = new BloqueCuestionario(1, List.of());
+        yaIngreso(c);
         c.iniciar(List.of(b), ahora);
         assertEquals(EstadoCuestionario.EN_PROCESO, c.getEstado().getNombre());
         assertEquals(ahora, c.getFechaInicio());
@@ -70,6 +76,7 @@ class CuestionarioTest {
 
     @Test
     void enProcesoDentroDelTiempoPuedeSeguir() {
+        yaIngreso(c);
         c.iniciar(List.of(), CREACION);
         assertTrue(c.registrarAcceso(CREACION.plusMinutes(120)));
         assertEquals(EstadoCuestionario.EN_PROCESO, c.getEstado().getNombre());
@@ -77,6 +84,7 @@ class CuestionarioTest {
 
     @Test
     void enProcesoFueraDeTiempoPasaAIncompleto() {
+        yaIngreso(c);
         c.iniciar(List.of(), CREACION);
         assertFalse(c.registrarAcceso(CREACION.plusMinutes(121)));
         assertEquals(EstadoCuestionario.INCOMPLETO, c.getEstado().getNombre());
@@ -84,6 +92,7 @@ class CuestionarioTest {
 
     @Test
     void enProcesoQueSuperaLosAccesosPasaAIncompleto() {
+        yaIngreso(c);
         c.iniciar(List.of(), CREACION);
         c.setCantidadAccesos(5);
         assertFalse(c.registrarAcceso(CREACION.plusMinutes(10)));
@@ -92,6 +101,7 @@ class CuestionarioTest {
 
     @Test
     void completarGuardaResultadosYFechaFin() {
+        yaIngreso(c);
         c.iniciar(List.of(), CREACION);
         CompetenciaEvaluada ce = new CompetenciaEvaluada();
         ce.setId(7L);
@@ -111,8 +121,22 @@ class CuestionarioTest {
     }
 
     @Test
+    void noSePuedeIniciarSinHaberIngresado() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> c.iniciar(List.of(), CREACION));
+        assertEquals("No se puede iniciar un cuestionario sin haber ingresado", e.getMessage());
+        assertEquals(EstadoCuestionario.ACTIVO, c.getEstado().getNombre());
+        assertNull(c.getFechaInicio());
+        assertTrue(c.getBloques().isEmpty());
+        // despues de ingresar si
+        assertTrue(c.registrarAcceso(CREACION.plusHours(1)));
+        c.iniciar(List.of(), CREACION.plusHours(1));
+        assertEquals(EstadoCuestionario.EN_PROCESO, c.getEstado().getNombre());
+    }
+
+    @Test
     void noSePuedeCompletarUnoActivoNiIniciarUnoEnProceso() {
         assertThrows(IllegalStateException.class, () -> c.completar(List.of(), CREACION));
+        yaIngreso(c);
         c.iniciar(List.of(), CREACION);
         assertThrows(IllegalStateException.class, () -> c.iniciar(List.of(), CREACION));
     }
@@ -135,6 +159,7 @@ class CuestionarioTest {
         assertEquals(EstadoCuestionario.SIN_CONTESTAR, c.getEstado().getNombre());
 
         Cuestionario otro = new Cuestionario(new Candidato(), "X", 5, 120, 7, 5, CREACION);
+        yaIngreso(otro);
         otro.iniciar(List.of(), CREACION);
         assertFalse(otro.verificarVencimiento(CREACION.plusMinutes(60)));
         assertTrue(otro.verificarVencimiento(CREACION.plusMinutes(130)));
@@ -145,6 +170,7 @@ class CuestionarioTest {
     void bloquePendienteEsElPrimeroSinResponder() {
         BloqueCuestionario b1 = new BloqueCuestionario(1, List.of());
         BloqueCuestionario b2 = new BloqueCuestionario(2, List.of());
+        yaIngreso(c);
         c.iniciar(List.of(b1, b2), CREACION);
         b1.setRespondido(true);
         assertSame(b2, c.getBloquePendiente());

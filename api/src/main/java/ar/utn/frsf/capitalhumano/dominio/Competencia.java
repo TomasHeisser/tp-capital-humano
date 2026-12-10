@@ -29,7 +29,7 @@ public class Competencia {
     @Column(name = "nombre", nullable = false, unique = true, length = 100)
     private String nombre;
 
-    @Column(name = "descripcion", length = 500)
+    @Column(name = "descripcion", nullable = false, length = 500)
     private String descripcion;
 
     @Column(name = "fecha_baja")

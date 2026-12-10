@@ -5,6 +5,7 @@ import ar.utn.frsf.capitalhumano.dao.*;
 import ar.utn.frsf.capitalhumano.dominio.*;
 import ar.utn.frsf.capitalhumano.dto.*;
 import ar.utn.frsf.capitalhumano.excepcion.CompetenciasNoEvaluablesException;
+import ar.utn.frsf.capitalhumano.excepcion.NegocioException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import ar.utn.frsf.capitalhumano.exportacion.ExportadorClaves;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -55,7 +57,7 @@ class GestorEvaluacionesTest {
 
     @BeforeEach
     void setUp() {
-        // las claves salen ABCDEFGH, IJKLMNOP, ... para poder comparar
+        // las claves salen ABCDEFGH, JKLMNPQR, ... para poder comparar (el alfabeto no tiene I ni O)
         gestor = new GestorEvaluaciones(candidatoDAO, cuestionarioDAO, puestoDAO, evaluacionDAO, consultorDAO, configuracion,
                 exportador, () -> AHORA, n -> sorteo.getAndIncrement() % n);
         OpcionRespuesta vf = new OpcionRespuesta("VERDADERO / FALSO", null);
@@ -105,7 +107,7 @@ class GestorEvaluacionesTest {
         return c;
     }
 
-    // ------------------------------------------------------------------ pasos 3 a 6
+    // pasos 3 a 6
 
     @Test
     void buscarCandidatosPideAlMenosUnFiltro() {
@@ -138,7 +140,7 @@ class GestorEvaluacionesTest {
         assertTrue(gestor.verificarCuestionariosActivos(null).isEmpty());
     }
 
-    // ------------------------------------------------------------------ pasos 8 y 9
+    // pasos 8 y 9
 
     @Test
     void validarPuestoDevuelveLasCompetenciasConSuPonderacion() {
@@ -167,7 +169,7 @@ class GestorEvaluacionesTest {
         assertThrows(NoSuchElementException.class, () -> gestor.validarPuesto(1L));
     }
 
-    // ------------------------------------------------------------------ paso 10
+    // paso 10
 
     @Test
     void generarClavesDeOchoLetrasYDigitos() {
@@ -176,7 +178,7 @@ class GestorEvaluacionesTest {
 
         List<CandidatoClaveDTO> claves = gestor.generarClaves(List.of(8L, 9L));
 
-        assertEquals(List.of("ABCDEFGH", "IJKLMNOP"), claves.stream().map(CandidatoClaveDTO::getClave).toList());
+        assertEquals(List.of("ABCDEFGH", "JKLMNPQR"), claves.stream().map(CandidatoClaveDTO::getClave).toList());
         assertEquals("ACOSTA", claves.getFirst().getApellido());
         assertThrows(ValidacionException.class, () -> gestor.generarClaves(List.of()));
         when(candidatoDAO.buscarPorId(99L)).thenReturn(Optional.empty());
@@ -188,10 +190,19 @@ class GestorEvaluacionesTest {
         GestorEvaluaciones real = new GestorEvaluaciones(candidatoDAO, cuestionarioDAO, puestoDAO, evaluacionDAO, consultorDAO,
                 configuracion, exportador);
         when(candidatoDAO.buscarPorId(8L)).thenReturn(Optional.of(acosta));
-        assertTrue(real.generarClaves(List.of(8L)).getFirst().getClave().matches("[A-Z0-9]{8}"));
+        assertTrue(real.generarClaves(List.of(8L)).getFirst().getClave().matches("[A-HJ-NP-Z2-9]{8}"));
     }
 
-    // ------------------------------------------------------------------ paso 12
+    @Test
+    void lasClavesNoUsanCaracteresQueSeConfunden() {
+        // 4 claves de 8 recorren las 32 posiciones del alfabeto una vez cada una
+        when(candidatoDAO.buscarPorId(8L)).thenReturn(Optional.of(acosta));
+        String todas = String.join("", gestor.generarClaves(List.of(8L, 8L, 8L, 8L)).stream().map(CandidatoClaveDTO::getClave).toList());
+        assertEquals("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", todas);
+        assertFalse(todas.matches(".*[O0I1].*"));
+    }
+
+    // paso 12
 
     @Test
     void registrarCopiaElModeloYCreaUnCuestionarioActivoPorCandidato() {
@@ -211,8 +222,11 @@ class GestorEvaluacionesTest {
 
         EvaluacionDTO r = gestor.registrarEvaluacion(datos, "JPEREZ");
 
-        InOrder orden = inOrder(puestoDAO, consultorDAO, configuracion, candidatoDAO, evaluacionDAO);
+        // el control de activos (validacion defensiva del paso 6) va entre el puesto y el consultor
+        InOrder orden = inOrder(puestoDAO, cuestionarioDAO, consultorDAO, configuracion, candidatoDAO, evaluacionDAO);
         orden.verify(puestoDAO).buscarPorId(1L);
+        orden.verify(cuestionarioDAO).buscarActivoOEnProceso(8L);
+        orden.verify(cuestionarioDAO).buscarActivoOEnProceso(9L);
         orden.verify(consultorDAO).buscarPorUsername("JPEREZ");
         orden.verify(configuracion).getPreguntasPorBloque();
         orden.verify(candidatoDAO).buscarPorId(8L);
@@ -256,6 +270,20 @@ class GestorEvaluacionesTest {
     }
 
     @Test
+    void candidatosNulosPorLaApiSonErrorDeValidacionYNo500() {
+        List<CandidatoClaveDTO> conNulo = new ArrayList<>();
+        conNulo.add(null);
+        ValidacionException e = assertThrows(ValidacionException.class,
+                () -> gestor.registrarEvaluacion(new NuevaEvaluacionDTO(1L, conNulo), "JPEREZ"));
+        assertEquals(List.of(GestorEvaluaciones.SIN_ID), e.getErrores());
+        List<Long> idsConNulo = new ArrayList<>();
+        idsConNulo.add(null);
+        ValidacionException e2 = assertThrows(ValidacionException.class, () -> gestor.generarClaves(idsConNulo));
+        assertEquals(GestorEvaluaciones.SIN_ID, e2.getMessage());
+        verifyNoInteractions(puestoDAO, candidatoDAO, evaluacionDAO);
+    }
+
+    @Test
     void registrarConConsultorDesconocido() {
         when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
         when(consultorDAO.buscarPorUsername("NADIE")).thenReturn(Optional.empty());
@@ -264,7 +292,51 @@ class GestorEvaluacionesTest {
         verify(evaluacionDAO, never()).guardar(any());
     }
 
-    // ------------------------------------------------------------------ pasos 14 a 17
+    @Test
+    void registrarNoDejaEvaluarAQuienYaTieneUnoActivoAunqueVengaDirectoPorLaApi() {
+        when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
+        Cuestionario activo = new Cuestionario(acosta, "T6Q9D2LM", 5, 120, 7, 5, AHORA);
+        when(cuestionarioDAO.buscarActivoOEnProceso(8L)).thenReturn(Optional.of(activo));
+        NuevaEvaluacionDTO datos = new NuevaEvaluacionDTO(1L, List.of(new CandidatoClaveDTO(8L, null, null, null, null, "ABCD1234")));
+
+        NegocioException e = assertThrows(NegocioException.class, () -> gestor.registrarEvaluacion(datos, "JPEREZ"));
+
+        assertEquals(GestorEvaluaciones.CON_ACTIVOS, e.getMessage());
+        // igual que la lista del paso 6 en la pantalla
+        assertEquals(List.of("1008 ACOSTA, MARTÍN (DNI 33444555)"), e.getErrores());
+        verify(evaluacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void registrarNoDejaEvaluarUnPuestoConCompetenciasNoEvaluables() {
+        // 9.A lo detecta copiarModelo: la competencia queda sin factores con 2 o mas preguntas activas
+        puesto.agregarCompetencia(comunicacion, new BigDecimal("6"));
+        when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
+        when(consultorDAO.buscarPorUsername("JPEREZ")).thenReturn(Optional.of(new Consultor("JPEREZ")));
+        NuevaEvaluacionDTO datos = new NuevaEvaluacionDTO(1L, List.of(new CandidatoClaveDTO(8L, null, null, null, null, "ABCD1234")));
+
+        CompetenciasNoEvaluablesException e = assertThrows(CompetenciasNoEvaluablesException.class,
+                () -> gestor.registrarEvaluacion(datos, "JPEREZ"));
+
+        assertEquals(GestorEvaluaciones.NO_EVALUABLES, e.getMessage());
+        assertEquals(List.of("COMUNICACIÓN"), e.getErrores());
+        verify(candidatoDAO, never()).buscarPorId(any());
+        verify(evaluacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void registrarNoDejaEvaluarAUnCandidatoDadoDeBaja() {
+        when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
+        when(consultorDAO.buscarPorUsername("JPEREZ")).thenReturn(Optional.of(new Consultor("JPEREZ")));
+        acosta.setFechaBaja(AHORA);
+        when(candidatoDAO.buscarPorId(8L)).thenReturn(Optional.of(acosta));
+        NuevaEvaluacionDTO datos = new NuevaEvaluacionDTO(1L, List.of(new CandidatoClaveDTO(8L, null, null, null, null, "ABCD1234")));
+
+        assertThrows(NoSuchElementException.class, () -> gestor.registrarEvaluacion(datos, "JPEREZ"));
+        verify(evaluacionDAO, never()).guardar(any());
+    }
+
+    // pasos 14 a 17
 
     @Test
     void exportarClavesMandaPuestoFechaYClavesAlExportador() {

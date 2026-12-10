@@ -76,17 +76,37 @@ export function aDTO(m: ModeloPregunta, opciones: OpcionRespuestaDTO[], id: numb
   };
 }
 
-// que campos marcar en rojo segun los textos de error que devuelve el gestor
+// que textos de error que devuelve el gestor corresponden a cada campo (para marcarlo en rojo y,
+// cuando se corrige, sacar sus mensajes del panel)
+const PARTES = {
+  competencia: ["la Competencia."],
+  factor: ["el Factor."],
+  nombre: ["Nombre de pregunta", "con el nombre"],
+  enunciado: ["la Pregunta", "La Pregunta", "con ese enunciado"],
+  descripcion: ["Descripción"],
+  opcion: ["Opción de respuesta"],
+  ponderaciones: ["onderaci"],
+};
+type CampoPregunta = keyof typeof PARTES;
+
+// errores de ponderacion que no son de una opcion en particular (suma, faltan todas, sin opcion)
+const PONDERACION_GENERAL = ["Ponderación de cada opción", "Las ponderaciones", "Cada ponderación"];
+// los de una opcion terminan en "de la opción BUENO." o "de la opción BUENO admite..."
+const partesDeLaOpcion = (descripcion: string) => [
+  ...PONDERACION_GENERAL,
+  `de la opción ${descripcion}.`,
+  `de la opción ${descripcion} admite`,
+];
+
 function camposConError(errores: string[]) {
-  const hay = (...partes: string[]) => errores.some((e) => partes.some((p) => e.includes(p)));
+  const hay = (campo: CampoPregunta) => errores.some((e) => PARTES[campo].some((p) => e.includes(p)));
   return {
-    competencia: hay("la Competencia."),
-    factor: hay("el Factor."),
-    nombre: hay("Nombre de pregunta", "con el nombre"),
-    enunciado: hay("la Pregunta", "La Pregunta", "con ese enunciado"),
-    descripcion: hay("Descripción"),
-    opcion: hay("Opción de respuesta"),
-    ponderaciones: hay("onderaci"),
+    competencia: hay("competencia"),
+    factor: hay("factor"),
+    nombre: hay("nombre"),
+    enunciado: hay("enunciado"),
+    descripcion: hay("descripcion"),
+    opcion: hay("opcion"),
   };
 }
 
@@ -101,6 +121,8 @@ interface Props {
   competencias: CompetenciaDTO[];
   opciones: OpcionRespuestaDTO[];
   errores: string[];
+  /** se llama con los textos de error del campo que el usuario acaba de cambiar */
+  onCorregir?: (...partes: string[]) => void;
   /** en la modificacion la competencia y el factor son de solo lectura */
   soloLecturaCompetencia?: boolean;
 }
@@ -110,13 +132,15 @@ interface Props {
  * opcion de respuesta y la grilla para ponderar cada opcion. Los factores se cargan al elegir la competencia.
  */
 const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function FormularioPregunta(
-  { modelo, onCambio, competencias, opciones, errores, soloLecturaCompetencia = false },
+  { modelo, onCambio, competencias, opciones, errores, onCorregir, soloLecturaCompetencia = false },
   ref,
 ) {
   const factores = useFactores(modelo.idCompetencia);
   const nombre = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const primero = useRef<HTMLDivElement>(null);
   const conError = camposConError(errores);
+  const conErrorOpcion = (descripcion: string) =>
+    errores.some((e) => partesDeLaOpcion(descripcion).some((p) => e.includes(p)));
 
   useImperativeHandle(ref, () => ({
     enfocarNombre: () => nombre.current?.focus(),
@@ -124,7 +148,10 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
   }));
 
 
-  const cambiar = (parcial: Partial<ModeloPregunta>) => onCambio({ ...modelo, ...parcial });
+  const cambiar = (parcial: Partial<ModeloPregunta>, ...corregidos: CampoPregunta[]) => {
+    onCambio({ ...modelo, ...parcial });
+    if (corregidos.length > 0) onCorregir?.(...corregidos.flatMap((c) => PARTES[c]));
+  };
   const items = itemsDe(opciones, modelo.idOpcionRespuesta);
   const suma = items.reduce((s, i) => s + (aNumero(modelo.ponderaciones[i.id as number] ?? "") ?? 0), 0);
 
@@ -135,7 +162,7 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           id="competencia"
           etiqueta="Competencia"
           valor={modelo.idCompetencia}
-          onCambio={(v) => cambiar({ idCompetencia: v, idFactor: "" })}
+          onCambio={(v) => cambiar({ idCompetencia: v, idFactor: "" }, "competencia")}
           opciones={competencias.map((c) => ({ valor: String(c.id), texto: c.nombre }))}
           disabled={soloLecturaCompetencia}
           error={conError.competencia}
@@ -144,7 +171,7 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           id="factor"
           etiqueta="Factor"
           valor={modelo.idFactor}
-          onCambio={(v) => cambiar({ idFactor: v })}
+          onCambio={(v) => cambiar({ idFactor: v }, "factor")}
           opciones={factores.map((f) => ({ valor: String(f.id), texto: f.nombre }))}
           vacio={modelo.idCompetencia ? "Seleccione..." : "Seleccione competencia primero"}
           disabled={soloLecturaCompetencia}
@@ -155,7 +182,7 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           id="nombre"
           etiqueta="Nombre de pregunta"
           valor={modelo.nombre}
-          onCambio={(v) => cambiar({ nombre: v })}
+          onCambio={(v) => cambiar({ nombre: v }, "nombre")}
           maxLength={100}
           mayusculas
           error={conError.nombre}
@@ -165,7 +192,7 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           id="enunciado"
           etiqueta="Pregunta"
           valor={modelo.enunciado}
-          onCambio={(v) => cambiar({ enunciado: v })}
+          onCambio={(v) => cambiar({ enunciado: v }, "enunciado")}
           maxLength={500}
           mayusculas
           multilinea
@@ -176,7 +203,7 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           id="descripcion"
           etiqueta="Descripción (opcional)"
           valor={modelo.descripcion}
-          onCambio={(v) => cambiar({ descripcion: v })}
+          onCambio={(v) => cambiar({ descripcion: v }, "descripcion")}
           maxLength={500}
           mayusculas
           error={conError.descripcion}
@@ -186,7 +213,7 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
           id="opcionRespuesta"
           etiqueta="Opción de respuesta"
           valor={modelo.idOpcionRespuesta}
-          onCambio={(v) => cambiar({ idOpcionRespuesta: v, ponderaciones: {} })}
+          onCambio={(v) => cambiar({ idOpcionRespuesta: v, ponderaciones: {} }, "opcion", "ponderaciones")}
           opciones={opciones.map((o) => ({ valor: String(o.id), texto: o.nombre }))}
           error={conError.opcion}
           className="lg:col-span-2"
@@ -209,18 +236,19 @@ const FormularioPregunta = forwardRef<FormularioPreguntaRef, Props>(function For
                   autoComplete="off"
                   maxLength={6}
                   value={modelo.ponderaciones[i.id as number] ?? ""}
-                  aria-invalid={conError.ponderaciones || undefined}
-                  onChange={(e) =>
-                    cambiar({ ponderaciones: { ...modelo.ponderaciones, [i.id as number]: e.target.value.replace(/[^\d.,-]/g, "") } })
-                  }
-                  className={`${claseControl(conError.ponderaciones)} h-7!`}
+                  aria-invalid={conErrorOpcion(i.descripcion) || undefined}
+                  onChange={(e) => {
+                    // solo salen los errores de esta opcion y los generales, no los de las otras
+                    onCambio({ ...modelo, ponderaciones: { ...modelo.ponderaciones, [i.id as number]: e.target.value.replace(/[^\d.,-]/g, "") } });
+                    onCorregir?.(...partesDeLaOpcion(i.descripcion));
+                  }}
+                  className={`${claseControl(conErrorOpcion(i.descripcion))} h-7!`}
                 />
               ),
             },
           ]}
           filas={items}
           clave={(i) => i.id as number}
-          vacio="Elija una opción de respuesta para cargar las ponderaciones"
         />
         <p className="-mt-2 text-right text-[12px] text-muted">
           Suma de ponderaciones: {suma.toLocaleString("es-AR", { maximumFractionDigits: 2 })}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { puntaje } from "@/lib/formato";
 import type { FilaComparativoDTO } from "@/lib/tipos";
 
@@ -16,7 +17,31 @@ const MAXIMO = 10;
  */
 export default function GraficoComparativo({ filas }: { filas: FilaComparativoDTO[] }) {
   const [activa, setActiva] = useState<string | null>(null);
-  const ancho = Math.max(filas.length * 140, 280);
+  // el grafico ocupa todo el ancho de la tarjeta: cada competencia tiene al menos 140px y si sobra lugar se reparte
+  const caja = useRef<HTMLDivElement>(null);
+  const [disponible, setDisponible] = useState(0);
+  useEffect(() => {
+    const div = caja.current;
+    if (!div) return;
+    const medir = () => setDisponible(div.clientWidth);
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(div);
+    // al imprimir se vuelve al ancho minimo (la hoja es mas angosta que la pantalla) y despues se mide de nuevo
+    const imprimir = () => flushSync(() => setDisponible(0));
+    window.addEventListener("beforeprint", imprimir);
+    window.addEventListener("afterprint", medir);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("beforeprint", imprimir);
+      window.removeEventListener("afterprint", medir);
+    };
+  }, []);
+  // el svg va a ancho completo: en pantalla queda en escala 1 y en papel se achica en lugar de cortarse.
+  // Si la tarjeta es angosta, el minimo por competencia hace aparecer la barra horizontal (solo en pantalla)
+  const minimo = Math.max(filas.length * 140, 280);
+  const ancho = Math.max(minimo, disponible - 36);
+  const paso = ancho / Math.max(filas.length, 1);
   const y = (v: number) => ALTO - (Math.min(v, MAXIMO) / MAXIMO) * ALTO;
 
   return (
@@ -29,13 +54,13 @@ export default function GraficoComparativo({ filas }: { filas: FilaComparativoDT
           <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: OBTENIDO }} /> Obtenido
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <div ref={caja} className="overflow-x-auto print:overflow-visible">
         <svg
           role="img"
           aria-label="Gráfico de barras: ponderación requerida y puntaje obtenido por competencia"
           viewBox={`-28 -16 ${ancho + 36} ${ALTO + 52}`}
-          className="h-[268px] min-w-[320px]"
-          style={{ width: ancho + 36 }}
+          className="block h-[268px] w-full min-w-[var(--minimo)] print:h-auto print:min-w-0"
+          style={{ "--minimo": `${minimo + 36}px` } as CSSProperties}
         >
           {[0, 5, 10].map((v) => (
             <g key={v}>
@@ -46,7 +71,8 @@ export default function GraficoComparativo({ filas }: { filas: FilaComparativoDT
             </g>
           ))}
           {filas.map((f, i) => {
-            const x = i * 140 + 30;
+            // las dos barras (38 + 4 + 38) quedan centradas en su lugar
+            const x = i * paso + (paso - 80) / 2;
             const marcada = activa === f.competencia;
             return (
               <g key={f.competencia} onMouseEnter={() => setActiva(f.competencia)} onMouseLeave={() => setActiva(null)}>

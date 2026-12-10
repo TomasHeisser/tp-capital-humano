@@ -20,11 +20,11 @@ public abstract class EstadoCuestionario {
     }
 
     public void iniciar(Cuestionario c, LocalDateTime ahora) {
-        throw new IllegalStateException("No se puede iniciar un cuestionario en estado " + getNombre());
+        throw new IllegalStateException("No se puede iniciar un cuestionario en estado " + getNombre().replace('_', ' '));
     }
 
     public void completar(Cuestionario c, LocalDateTime ahora) {
-        throw new IllegalStateException("No se puede completar un cuestionario en estado " + getNombre());
+        throw new IllegalStateException("No se puede completar un cuestionario en estado " + getNombre().replace('_', ' '));
     }
 
     /** Devuelve true si el cuestionario vencio y cambio de estado. */

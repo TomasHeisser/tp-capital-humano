@@ -21,6 +21,30 @@ export default function PaginaCuestionario() {
   return <RutaProtegida rol="CANDIDATO">{(sesion) => <PantallaCuestionario sesion={sesion} />}</RutaProtegida>;
 }
 
+// cuantas preguntas del bloque ya tienen respuesta, con una barra de avance
+function ContadorBloque({ respondidas, total }: { respondidas: number; total: number }) {
+  return (
+    <div className="mb-4 flex items-center gap-3 text-[13px] text-muted">
+      <span id="contador-bloque" className="flex-none">
+        {respondidas} de {total} respondidas en este bloque
+      </span>
+      <div
+        role="progressbar"
+        aria-labelledby="contador-bloque"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={respondidas}
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-borde"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${total > 0 ? (respondidas * 100) / total : 0}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 type Vista = { tipo: "cargando" } | { tipo: "instrucciones"; texto: string } | { tipo: "bloque"; bloque: BloqueDTO } | { tipo: "fin" };
 
 // el tamanio de bloque se recuerda (en este navegador) para numerar de corrido aunque reingrese en el ultimo bloque
@@ -40,12 +64,16 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
   const [vista, setVista] = useState<Vista>({ tipo: "cargando" });
   const [puesto, setPuesto] = useState("");
   const [respuestas, setRespuestas] = useState<Record<number, number>>({});
-  const [errores, setErrores] = useState<{ mensaje: string; lista: string[] } | null>(null);
+  // en el 6.A cada renglon de M34 va con el id de su pregunta, para sacarlo cuando se responde
+  const [errores, setErrores] = useState<{ mensaje: string; lista: string[]; preguntas?: number[] } | null>(null);
   const [faltantes, setFaltantes] = useState<number[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [bienvenida, setBienvenida] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const yaIngreso = useRef(false);
+  // el estado enviando recien cambia en el render siguiente: con doble clic o dos Enter seguidos las
+  // dos llamadas lo ven en false, por eso tambien se marca en un ref que cambia en el momento
+  const enCurso = useRef(false);
 
   const terminar = useCallback(() => {
     borrarSesion();
@@ -100,32 +128,49 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
       });
   }, [id, mostrar]);
 
+  // 422: el cuestionario ya cambio por otro lado (otra pestania); al aceptar el aviso vuelve al ingreso
+  const yaNoSePuede = (e: unknown) => {
+    if (!(e instanceof ErrorApi) || e.status !== 422) return false;
+    setVista({ tipo: "fin" });
+    setAviso(e.message);
+    return true;
+  };
+
   const aceptarInstrucciones = async () => {
+    if (enviando || enCurso.current) return;
+    enCurso.current = true;
     setEnviando(true);
     try {
       mostrarBloque(await api.post<BloqueDTO>(`/api/cuestionarios/${id}/comienzo`));
     } catch (e) {
-      setAviso(e instanceof ErrorApi ? e.message : "No se pudo comenzar el cuestionario");
+      if (!yaNoSePuede(e)) setAviso(e instanceof ErrorApi ? e.message : "No se pudo comenzar el cuestionario");
     } finally {
+      enCurso.current = false;
       setEnviando(false);
     }
   };
 
   const enviarBloque = async (b: BloqueDTO) => {
+    if (enviando || enCurso.current) return;
+    enCurso.current = true;
     const lista: RespuestaDTO[] = Object.entries(respuestas).map(([idPregunta, idOpcion]) => ({ idPregunta: Number(idPregunta), idOpcion }));
     setEnviando(true);
     try {
       mostrar(await api.post<CuestionarioDTO>(`/api/cuestionarios/${id}/bloques/${b.nroBloque}`, lista));
     } catch (e) {
       if (e instanceof ErrorApi && e.status === 400) {
-        // 6.A: se queda en el bloque con lo que ya marco y se resaltan las que faltan
-        setErrores({ mensaje: e.message, lista: e.errores });
-        setFaltantes(b.preguntas.filter((p) => respuestas[p.idPregunta] === undefined).map((p) => p.idPregunta));
+        // 6.A: se queda en el bloque con lo que ya marco y se resaltan las que faltan. El backend
+        // las lista en el orden del bloque, asi que cada renglon se empareja con su pregunta
+        const sinResponder = b.preguntas.filter((p) => respuestas[p.idPregunta] === undefined).map((p) => p.idPregunta);
+        const emparejadas = sinResponder.length === e.errores.length;
+        setErrores({ mensaje: e.message, lista: e.errores, preguntas: emparejadas ? sinResponder : undefined });
+        setFaltantes(sinResponder);
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
+      } else if (!yaNoSePuede(e)) {
         setAviso(e instanceof ErrorApi ? e.message : "No se pudieron guardar las respuestas");
       }
     } finally {
+      enCurso.current = false;
       setEnviando(false);
     }
   };
@@ -136,10 +181,14 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
     return (b.nroBloque - 1) * tam;
   };
 
+  // los renglones de M34 cuyas preguntas ya se respondieron salen de la lista; sin ninguno, no hay panel
+  const listaErrores = errores?.preguntas ? errores.lista.filter((_, i) => respuestas[errores.preguntas![i]] === undefined) : (errores?.lista ?? []);
+  const hayPanel = errores !== null && (!errores.preguntas || listaErrores.length > 0);
+
   return (
     <div className="min-h-screen">
-      <BarraSuperior usuario={`Candidato: ${sesion.nombreUsuario}`} onSalir={terminar} />
-      <main className="mx-auto w-full max-w-[760px] px-4 py-6">
+      <BarraSuperior titulo="Capit@l Humano – Cuestionario" usuario={`Candidato: ${sesion.nombreUsuario}`} onSalir={terminar} />
+      <main className="mx-auto w-full max-w-[880px] px-4 py-6">
         {vista.tipo === "cargando" && <p className="text-muted">Cargando el cuestionario...</p>}
 
         {vista.tipo === "instrucciones" && (
@@ -169,7 +218,11 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
             <TituloPantalla titulo="Cuestionario" subtitulo={puesto} />
             <BarraBloques actual={vista.bloque.nroBloque} total={vista.bloque.totalBloques} />
             {bienvenida && !errores && <PanelInfo>{bienvenida}</PanelInfo>}
-            {errores && <PanelErrores mensaje={errores.mensaje} errores={errores.lista} />}
+            {hayPanel && <PanelErrores mensaje={errores.mensaje} errores={listaErrores} />}
+            <ContadorBloque
+              respondidas={vista.bloque.preguntas.filter((p) => respuestas[p.idPregunta] !== undefined).length}
+              total={vista.bloque.preguntas.length}
+            />
             {vista.bloque.preguntas.map((p, i) => (
               <PreguntaBloque
                 key={p.idPregunta}

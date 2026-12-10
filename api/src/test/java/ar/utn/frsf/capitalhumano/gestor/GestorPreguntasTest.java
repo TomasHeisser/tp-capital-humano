@@ -6,6 +6,7 @@ import ar.utn.frsf.capitalhumano.dao.OpcionRespuestaDAO;
 import ar.utn.frsf.capitalhumano.dao.PreguntaDAO;
 import ar.utn.frsf.capitalhumano.dominio.*;
 import ar.utn.frsf.capitalhumano.dto.*;
+import ar.utn.frsf.capitalhumano.dao.jpa.DAOJpa;
 import ar.utn.frsf.capitalhumano.excepcion.PreguntaDuplicadaException;
 import ar.utn.frsf.capitalhumano.excepcion.ServicioIAException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
@@ -18,6 +19,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -93,7 +95,7 @@ class GestorPreguntasTest {
         return new PreguntaDTO(null, 1L, 2L, " valor ganado ", "¿el valor ganado mide el avance?", "  ", 10L, pond);
     }
 
-    // ------------------------------------------------------------------ CU020
+    // CU020
 
     @Test
     void buscarSinCriteriosTiraValidacionYNoConsulta() {
@@ -128,7 +130,7 @@ class GestorPreguntasTest {
         verify(preguntaDAO).buscarPorFiltros(null, null, "gan");
     }
 
-    // ------------------------------------------------------------------ CU022 obtener
+    // CU022 obtener
 
     @Test
     void obtenerDevuelveLasPonderacionesPorOrden() {
@@ -155,7 +157,7 @@ class GestorPreguntasTest {
         assertThrows(NoSuchElementException.class, () -> gestor.obtenerPregunta(6L));
     }
 
-    // ------------------------------------------------------------------ CU021
+    // CU021
 
     @Test
     void registrarGuardaLaPreguntaNormalizadaConSusPonderaciones() {
@@ -255,6 +257,28 @@ class GestorPreguntasTest {
     }
 
     @Test
+    void registrarConPonderacionSinOpcionLoAvisaUnaSolaVez() {
+        PreguntaDTO d = datosVF();
+        d.getPonderaciones().forEach(pd -> pd.setIdItem(null));
+        ValidacionException e = assertThrows(ValidacionException.class, () -> gestor.registrarPregunta(d));
+        assertEquals(List.of(GestorPreguntas.SIN_OPCION), e.getErrores());
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void registrarConUnFactorDeOtraCompetencia() {
+        PreguntaDTO d = datosVF();
+        d.setIdCompetencia(3L);
+        when(preguntaDAO.buscarCoincidencias(2L, "VALOR GANADO", "¿EL VALOR GANADO MIDE EL AVANCE?", null)).thenReturn(List.of());
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(tiempo));
+
+        ValidacionException e = assertThrows(ValidacionException.class, () -> gestor.registrarPregunta(d));
+
+        assertEquals(List.of("El Factor elegido no pertenece a la Competencia."), e.getErrores());
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
     void registrarDuplicadaPorNombre() {
         when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any()))
                 .thenReturn(List.of(pregunta(7L, "VALOR GANADO", "OTRO ENUNCIADO", vf)));
@@ -278,6 +302,34 @@ class GestorPreguntasTest {
 
         PreguntaDuplicadaException e2 = assertThrows(PreguntaDuplicadaException.class, () -> gestor.registrarPregunta(datosVF()));
         assertTrue(e2.getErrores().getFirst().startsWith("Ya existe una pregunta con el nombre VALOR GANADO y con ese enunciado"));
+    }
+
+    @Test
+    void registrarDuplicadaPorNombreQueSoloCambiaEnLasTildes() {
+        // la consulta ya no distingue tildes: el mensaje tiene que decir que coincide el nombre, no el enunciado
+        when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any()))
+                .thenReturn(List.of(pregunta(7L, "VALÓR GANADO", "OTRO ENUNCIADO", vf)));
+
+        PreguntaDuplicadaException e = assertThrows(PreguntaDuplicadaException.class, () -> gestor.registrarPregunta(datosVF()));
+
+        assertTrue(e.getErrores().getFirst().startsWith("Ya existe una pregunta con el nombre VALOR GANADO para la competencia"));
+        assertTrue(GestorPreguntas.mismoTexto(" línea base ", "LINEA BASE"));
+        assertFalse(GestorPreguntas.mismoTexto("AÑO", "ANO"));
+        assertFalse(GestorPreguntas.mismoTexto(null, "X"));
+    }
+
+    @Test
+    void sinTildesTextoCoincideConLaDelDAO() throws Exception {
+        // normalizar es protected en DAOJpa (otro paquete): se llama por reflexion
+        Method normalizar = DAOJpa.class.getDeclaredMethod("normalizar", String.class);
+        normalizar.setAccessible(true);
+        String todas = " áéíóúü àèìòù ÁÉÍÓÚÜ ÀÈÌÒÙ ñÑ año línea ";
+        assertEquals(normalizar.invoke(null, todas), GestorPreguntas.sinTildesTexto(todas));
+        assertEquals("AEIOUU AEIOU AEIOUU AEIOU ÑÑ AÑO LINEA", GestorPreguntas.sinTildesTexto(todas));
+        // letra por letra, por si alguna queda distinta en una sola de las dos
+        for (char letra : "áéíóúüàèìòùÁÉÍÓÚÜÀÈÌÒÙñÑ".toCharArray()) {
+            assertEquals(normalizar.invoke(null, String.valueOf(letra)), GestorPreguntas.sinTildesTexto(String.valueOf(letra)), "letra " + letra);
+        }
     }
 
     @Test
@@ -305,7 +357,33 @@ class GestorPreguntasTest {
         assertThrows(NoSuchElementException.class, () -> gestor.registrarPregunta(datosVF()));
     }
 
-    // ------------------------------------------------------------------ CU022
+    @Test
+    void registrarConPonderacionesNulasPorLaApiLasIgnora() {
+        when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any())).thenReturn(List.of());
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(tiempo));
+        when(opcionRespuestaDAO.buscarPorId(10L)).thenReturn(Optional.of(vf));
+        when(preguntaDAO.guardar(any())).thenReturn(true);
+        PreguntaDTO d = datosVF();
+        d.getPonderaciones().add(0, null);
+
+        assertTrue(gestor.registrarPregunta(d));
+    }
+
+    @Test
+    void siOtroUsuarioCargoLaMismaPreguntaAlMismoTiempoEsDuplicada() {
+        when(preguntaDAO.buscarCoincidencias(any(), any(), any(), any())).thenReturn(List.of());
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(tiempo));
+        when(opcionRespuestaDAO.buscarPorId(10L)).thenReturn(Optional.of(vf));
+        when(preguntaDAO.guardar(any())).thenReturn(false);
+
+        PreguntaDuplicadaException e = assertThrows(PreguntaDuplicadaException.class, () -> gestor.registrarPregunta(datosVF()));
+
+        assertEquals("No se pudo registrar la pregunta:", e.getMessage());
+        assertEquals(List.of("Otro usuario registró una pregunta con el mismo nombre o enunciado en este factor"
+                + " mientras se cargaba este formulario."), e.getErrores());
+    }
+
+    // CU022
 
     @Test
     void modificarActualizaLosDatosYLasPonderaciones() {
@@ -387,7 +465,7 @@ class GestorPreguntasTest {
         assertThrows(NoSuchElementException.class, () -> gestor.modificarPregunta(d));
     }
 
-    // ------------------------------------------------------------------ CU023
+    // CU023
 
     @Test
     void darDeBajaMarcaLaFechaYRegistraLaAuditoria() {
@@ -421,7 +499,7 @@ class GestorPreguntasTest {
         verifyNoInteractions(gestorAuditoria);
     }
 
-    // ------------------------------------------------------------------ CU033
+    // CU033
 
     @Test
     void generarConIAPideAlAsistenteConElCatalogo() {

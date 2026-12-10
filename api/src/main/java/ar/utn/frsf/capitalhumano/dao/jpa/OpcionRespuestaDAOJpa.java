@@ -27,11 +27,11 @@ public class OpcionRespuestaDAOJpa extends DAOJpa<OpcionRespuesta, Long> impleme
             return buscarTodos();
         }
         return consultar("select distinct o from OpcionRespuesta o left join fetch o.items"
-                + " where o.fechaBaja is null and upper(o.nombre) like :n order by o.nombre", Map.of("n", contiene(nombre)));
+                + " where o.fechaBaja is null and " + sinTildes("o.nombre") + " like :n order by o.nombre", Map.of("n", contiene(nombre)));
     }
 
     @Override
     public boolean existeNombre(String nombre) {
-        return existe("select count(o) from OpcionRespuesta o where upper(o.nombre) = :n", Map.of("n", nombre.trim().toUpperCase()));
+        return existe("select count(o) from OpcionRespuesta o where " + sinTildes("o.nombre") + " = :n", Map.of("n", normalizar(nombre)));
     }
 }

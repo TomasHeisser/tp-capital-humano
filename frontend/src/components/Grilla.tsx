@@ -12,7 +12,8 @@ export interface Columna<T> {
 interface Props<T> {
   columnas: Columna<T>[];
   filas: T[];
-  clave: (fila: T) => string | number;
+  /** el indice sirve cuando los datos de la fila no alcanzan para una clave unica (CU028) */
+  clave: (fila: T, indice: number) => string | number;
   /** ninguna: solo muestra; simple: una fila; multiple: varias (con casillas) */
   seleccion?: "ninguna" | "simple" | "multiple";
   seleccionadas?: (string | number)[];
@@ -21,6 +22,8 @@ interface Props<T> {
   onActivar?: (fila: T) => void;
   vacio?: string;
   titulo?: string;
+  /** reportes con muchas columnas: menos relleno y los titulos pueden ocupar dos renglones, asi entran sin barra horizontal */
+  compacta?: boolean;
 }
 
 /**
@@ -36,8 +39,9 @@ export default function Grilla<T>({
   seleccionadas = [],
   onSeleccion,
   onActivar,
-  vacio = "No hay datos para mostrar",
+  vacio = "(sin resultados)",
   titulo,
+  compacta = false,
 }: Props<T>) {
   const elegir = (k: string | number) => {
     if (seleccion === "ninguna" || !onSeleccion) return;
@@ -45,8 +49,7 @@ export default function Grilla<T>({
     else onSeleccion(seleccionadas.includes(k) ? seleccionadas.filter((x) => x !== k) : [...seleccionadas, k]);
   };
 
-  const teclado = (e: KeyboardEvent<HTMLTableRowElement>, fila: T) => {
-    const k = clave(fila);
+  const teclado = (e: KeyboardEvent<HTMLTableRowElement>, fila: T, k: string | number) => {
     if (e.key === " ") {
       e.preventDefault();
       elegir(k);
@@ -60,13 +63,17 @@ export default function Grilla<T>({
     }
   };
 
-  const todas = seleccion === "multiple" && filas.length > 0 && filas.every((f) => seleccionadas.includes(clave(f)));
+  const relleno = compacta ? "px-2" : "px-3";
+  // compacta y con el ancho de todas las columnas: tabla fija, asi los % se respetan igual en cada grilla.
+  // Si algo no entra (por ejemplo en papel) pasa a dos renglones en lugar de cortarse
+  const fija = compacta && columnas.every((c) => c.clase);
+  const todas = seleccion === "multiple" && filas.length > 0 && filas.every((f, i) => seleccionadas.includes(clave(f, i)));
 
   return (
     <div className="mb-4 overflow-hidden rounded-ch border border-borde bg-tarjeta shadow-tarjeta">
       {titulo && <div className="border-b border-borde px-4 py-2.5 text-[13px] font-semibold">{titulo}</div>}
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[13px]">
+        <table className={`w-full border-collapse text-[13px] ${fija ? "table-fixed" : ""}`}>
           <thead>
             <tr>
               {seleccion === "multiple" && (
@@ -75,13 +82,13 @@ export default function Grilla<T>({
                     type="checkbox"
                     aria-label="Seleccionar todas"
                     checked={todas}
-                    onChange={() => onSeleccion?.(todas ? [] : filas.map(clave))}
+                    onChange={() => onSeleccion?.(todas ? [] : filas.map((f, i) => clave(f, i)))}
                     className="accent-primary"
                   />
                 </th>
               )}
               {columnas.map((c) => (
-                <th key={c.titulo} className={`whitespace-nowrap border-b border-borde bg-encabezado px-3 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-wide text-muted ${c.clase ?? ""}`}>
+                <th key={c.titulo} className={`${compacta ? "align-bottom" : "whitespace-nowrap"} border-b border-borde bg-encabezado ${relleno} py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-wide text-muted ${c.clase ?? ""}`}>
                   {c.titulo}
                 </th>
               ))}
@@ -95,8 +102,8 @@ export default function Grilla<T>({
                 </td>
               </tr>
             )}
-            {filas.map((fila) => {
-              const k = clave(fila);
+            {filas.map((fila, i) => {
+              const k = clave(fila, i);
               const marcada = seleccionadas.includes(k);
               return (
                 <tr
@@ -105,7 +112,7 @@ export default function Grilla<T>({
                   aria-selected={seleccion === "ninguna" ? undefined : marcada}
                   onClick={() => elegir(k)}
                   onDoubleClick={() => onActivar?.(fila)}
-                  onKeyDown={(e) => teclado(e, fila)}
+                  onKeyDown={(e) => teclado(e, fila, k)}
                   className={`h-[37px] border-b border-borde last:border-b-0 ${seleccion !== "ninguna" ? "cursor-pointer outline-none focus-visible:bg-primary-softer" : ""} ${
                     marcada ? "bg-primary-soft" : seleccion !== "ninguna" ? "hover:bg-encabezado" : ""
                   }`}
@@ -116,7 +123,7 @@ export default function Grilla<T>({
                     </td>
                   )}
                   {columnas.map((c) => (
-                    <td key={c.titulo} className={`px-3 py-2 ${c.clase ?? ""}`}>
+                    <td key={c.titulo} className={`${relleno} py-2 ${fija ? "break-words" : compacta ? "whitespace-nowrap" : ""} ${c.clase ?? ""}`}>
                       {c.valor(fila)}
                     </td>
                   ))}

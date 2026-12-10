@@ -23,7 +23,6 @@ export const M16 = (nombre: string) => `Los datos del puesto ${nombre} serán el
 export const M17 = (nombre: string) => `Los datos del puesto ${nombre} han sido eliminados del sistema.`;
 export const M18 = (nombre: string) => `El puesto ${nombre} está siendo usado en la base de datos y no puede eliminarse`;
 export const M19 = (orden: number, competencia: string) => `El nro de orden ${orden} ya existe para la competencia ${competencia}`;
-export const M20 = "Ya existe una pregunta con ese nombre y/o enunciado para la competencia y el factor";
 export const M21 = (suma: string) => `Las ponderaciones deben ser 0 o positivas y sumar 10 (actualmente suman ${suma})`;
 export const M22 = (nombre: string) => `Los datos de la pregunta ${nombre} serán eliminados del sistema`;
 export const M23 = (nombre: string) => `Los datos de la pregunta ${nombre} han sido eliminados del sistema.`;
@@ -45,4 +44,6 @@ export const M37 = (nombre: string) => `El puesto ${nombre} no posee evaluacione
 export const M38 = "Funcionalidad fuera del alcance de esta versión";
 
 // titulo que va arriba del panel de errores
-export const TITULO_PANEL_ERRORES = "Revisá los siguientes datos:";
+export const TITULO_PANEL_ERRORES = "Corrija lo siguiente:";
+// titulo del panel cuando falla una busqueda (M06), como en los wireframes
+export const TITULO_BUSQUEDA = "No se puede buscar:";

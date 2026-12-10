@@ -1,9 +1,11 @@
 -- Capit@l Humano: creacion de tablas (sale del DER)
 -- Lo corre el contenedor de PostgreSQL la primera vez (docker-compose) o a mano con psql.
 
+-- los scripts estan en UTF-8: asi las tildes y la enie entran bien aunque la consola use otra codificacion (Windows)
+SET client_encoding = 'UTF8';
 SET TIME ZONE 'America/Argentina/Buenos_Aires';
 
--- ---------- usuarios (herencia: usuario -> consultor / candidato) ----------
+-- usuarios (herencia: usuario -> consultor / candidato)
 CREATE TABLE usuario (
     id   BIGSERIAL PRIMARY KEY,
     tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('CONSULTOR', 'CANDIDATO'))
@@ -30,7 +32,7 @@ CREATE TABLE candidato (
     UNIQUE (tipo_documento, nro_documento)
 );
 
--- ---------- puestos y competencias ----------
+-- puestos y competencias
 CREATE TABLE empresa (
     id     BIGSERIAL PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL UNIQUE
@@ -40,7 +42,7 @@ CREATE TABLE puesto (
     id          BIGSERIAL PRIMARY KEY,
     codigo      VARCHAR(20)  NOT NULL UNIQUE,
     nombre      VARCHAR(100) NOT NULL UNIQUE,
-    descripcion VARCHAR(500),
+    descripcion VARCHAR(500) NOT NULL,
     id_empresa  BIGINT       NOT NULL REFERENCES empresa (id),
     fecha_baja  TIMESTAMP
 );
@@ -49,7 +51,7 @@ CREATE TABLE competencia (
     id          BIGSERIAL PRIMARY KEY,
     codigo      VARCHAR(20)  NOT NULL UNIQUE,
     nombre      VARCHAR(100) NOT NULL UNIQUE,
-    descripcion VARCHAR(500),
+    descripcion VARCHAR(500) NOT NULL,
     fecha_baja  TIMESTAMP
 );
 
@@ -64,7 +66,7 @@ CREATE TABLE factor (
     id             BIGSERIAL PRIMARY KEY,
     codigo         VARCHAR(20)  NOT NULL UNIQUE,
     nombre         VARCHAR(100) NOT NULL,
-    descripcion    VARCHAR(500),
+    descripcion    VARCHAR(500) NOT NULL,
     nro_orden      INTEGER      NOT NULL CHECK (nro_orden > 0),
     id_competencia BIGINT       NOT NULL REFERENCES competencia (id),
     fecha_baja     TIMESTAMP,
@@ -72,11 +74,11 @@ CREATE TABLE factor (
     UNIQUE (id_competencia, nro_orden)
 );
 
--- ---------- opciones de respuesta y preguntas ----------
+-- opciones de respuesta y preguntas
 CREATE TABLE opcion_respuesta (
     id          BIGSERIAL PRIMARY KEY,
     nombre      VARCHAR(100) NOT NULL UNIQUE,
-    descripcion VARCHAR(500),
+    descripcion VARCHAR(500) NOT NULL,
     fecha_baja  TIMESTAMP
 );
 
@@ -84,7 +86,7 @@ CREATE TABLE item_opcion (
     id                  BIGSERIAL PRIMARY KEY,
     id_opcion_respuesta BIGINT       NOT NULL REFERENCES opcion_respuesta (id),
     orden               INTEGER      NOT NULL CHECK (orden > 0),
-    descripcion         VARCHAR(500) NOT NULL,
+    descripcion         VARCHAR(100) NOT NULL,
     UNIQUE (id_opcion_respuesta, orden),
     UNIQUE (id_opcion_respuesta, descripcion)
 );
@@ -110,7 +112,7 @@ CREATE TABLE pondera (
     PRIMARY KEY (id_pregunta, id_item)
 );
 
--- ---------- evaluaciones y copia del modelo ----------
+-- evaluaciones y copia del modelo
 CREATE TABLE evaluacion (
     id             BIGSERIAL PRIMARY KEY,
     fecha_creacion TIMESTAMP NOT NULL,
@@ -152,7 +154,7 @@ CREATE TABLE opcion_evaluada (
     ponderacion          NUMERIC(4, 2) NOT NULL
 );
 
--- ---------- cuestionarios ----------
+-- cuestionarios
 CREATE TABLE cuestionario (
     id                  BIGSERIAL PRIMARY KEY,
     id_evaluacion       BIGINT      NOT NULL REFERENCES evaluacion (id),
@@ -215,7 +217,7 @@ CREATE TABLE resultado_factor (
     PRIMARY KEY (id_cuestionario, id_factor_evaluado)
 );
 
--- ---------- auditoria y ejecuciones ----------
+-- auditoria y ejecuciones
 CREATE TABLE registro_auditoria (
     id                 BIGSERIAL PRIMARY KEY,
     fecha_hora         TIMESTAMP   NOT NULL,

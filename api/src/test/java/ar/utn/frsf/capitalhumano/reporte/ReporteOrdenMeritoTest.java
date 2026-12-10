@@ -125,6 +125,18 @@ class ReporteOrdenMeritoTest {
     }
 
     @Test
+    void losQueNoAlcanzanConIgualPuntajeNoSeDesempatanPorTiempoNiApellido() {
+        LocalDateTime t = LocalDateTime.of(2026, 11, 20, 10, 0);
+        cuestionarios.add(d.completo(Datos.candidato("ZAPATA", "A", TipoDocumento.DNI, "1"), t, 60, 3, "1", "4", "7"));
+        cuestionarios.add(d.completo(Datos.candidato("ACOSTA", "A", TipoDocumento.DNI, "2"), t, 10, 1, "1", "4", "7"));
+
+        OrdenMeritoDTO om = emitir();
+
+        // solo por puntaje: con el criterio completo ACOSTA (tardo menos) iria primero
+        assertEquals(List.of("ZAPATA", "ACOSTA"), apellidos(om.getNoAlcanzaronMinimo()));
+    }
+
+    @Test
     void ignoraCuestionariosDeEvaluacionesDeOtroPuestoYSinResultados() {
         Datos otro = new Datos();
         otro.puesto.setId(2L);

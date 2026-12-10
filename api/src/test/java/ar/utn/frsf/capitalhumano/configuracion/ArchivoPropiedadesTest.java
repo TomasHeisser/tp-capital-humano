@@ -25,4 +25,17 @@ class ArchivoPropiedadesTest {
         assertFalse(instrucciones.contains("Ã"));
         assertEquals("5", p.getProperty("cuestionario.preguntas-por-bloque"));
     }
+
+    @Test
+    void lasRespuestasDicenCharsetYNoSeGeneraUnUsuarioEnMemoria() throws IOException {
+        Properties p = new Properties();
+        try (InputStream in = getClass().getResourceAsStream("/application.properties")) {
+            p.load(in);
+        }
+        // Content-Type: application/json;charset=UTF-8 (PowerShell 5.1 lee bien las tildes)
+        assertEquals("true", p.getProperty("spring.servlet.encoding.force-response"));
+        // sin el aviso "Using generated security password" al arrancar
+        assertEquals("org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration",
+                p.getProperty("spring.autoconfigure.exclude"));
+    }
 }

@@ -22,9 +22,13 @@ public class EstadoActivo extends EstadoCuestionario {
         return true;
     }
 
-    // acepto las instrucciones: desde aca corre el tiempo maximo
+    // acepto las instrucciones: desde aca corre el tiempo maximo.
+    // Solo despues de ingresar (paso 1), que es el que cuenta el acceso y controla la vigencia
     @Override
     public void iniciar(Cuestionario c, LocalDateTime ahora) {
+        if (c.getCantidadAccesos() == null || c.getCantidadAccesos() == 0) {
+            throw new IllegalStateException("No se puede iniciar un cuestionario sin haber ingresado");
+        }
         c.setFechaInicio(ahora);
         c.cambiarEstado(EN_PROCESO, ahora);
     }

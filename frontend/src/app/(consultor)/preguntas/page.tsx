@@ -88,7 +88,7 @@ export default function PantallaGestionarPreguntas() {
   return (
     <>
       <TituloPantalla titulo="Gestionar preguntas" subtitulo="Preguntas" />
-      <PanelErrores errores={errores} />
+      <PanelErrores busqueda errores={errores} />
       <Tarjeta>
         <form onSubmit={enviar} noValidate>
           <div className="grid gap-x-5 gap-y-3.5 lg:grid-cols-2">
@@ -144,7 +144,6 @@ export default function PantallaGestionarPreguntas() {
         seleccionadas={seleccion === null ? [] : [seleccion]}
         onSeleccion={(k) => setSeleccion((k[0] as number) ?? null)}
         onActivar={(p) => router.push(`/preguntas/${p.id}/modificar`)}
-        vacio="No hay preguntas para mostrar"
       />
 
       {aEliminar && (

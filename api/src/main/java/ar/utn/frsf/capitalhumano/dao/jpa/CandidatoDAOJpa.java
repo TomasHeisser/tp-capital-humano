@@ -35,11 +35,11 @@ public class CandidatoDAOJpa extends DAOJpa<Candidato, Long> implements Candidat
         StringBuilder jpql = new StringBuilder("select c from Candidato c where c.fechaBaja is null");
         Map<String, Object> p = new HashMap<>();
         if (hayTexto(apellido)) {
-            jpql.append(" and upper(c.apellido) like :apellido");
+            jpql.append(" and " + sinTildes("c.apellido") + " like :apellido");
             p.put("apellido", contiene(apellido));
         }
         if (hayTexto(nombre)) {
-            jpql.append(" and upper(c.nombre) like :nombre");
+            jpql.append(" and " + sinTildes("c.nombre") + " like :nombre");
             p.put("nombre", contiene(nombre));
         }
         if (nro != null) {

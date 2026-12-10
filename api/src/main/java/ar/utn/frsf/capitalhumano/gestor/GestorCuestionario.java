@@ -5,6 +5,7 @@ import ar.utn.frsf.capitalhumano.dao.CuestionarioDAO;
 import ar.utn.frsf.capitalhumano.dao.RegistroEjecucionDAO;
 import ar.utn.frsf.capitalhumano.dominio.*;
 import ar.utn.frsf.capitalhumano.dto.*;
+import ar.utn.frsf.capitalhumano.excepcion.NegocioException;
 import ar.utn.frsf.capitalhumano.excepcion.RespuestasIncompletasException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,8 @@ public class GestorCuestionario {
     static final String M34 = "No se puede continuar. Faltan responder las siguientes preguntas:";
     static final String M35 = "El Cuestionario ha sido completado con éxito";
     static final String NO_DISPONIBLE = "El cuestionario ya no se puede completar.";
+    // actualizar da false si choca con lo que guardo otro pedido igual (doble clic o dos pestanias)
+    static final String YA_ENVIADO = "Esta acción ya se había enviado. Vuelva a ingresar para continuar con el cuestionario.";
 
     private static final int PREGUNTAS_POR_FACTOR = 2;
     private static final BigDecimal DOS = BigDecimal.valueOf(2);
@@ -68,7 +71,9 @@ public class GestorCuestionario {
         Cuestionario c = buscar(idCuestionario);
         LocalDateTime ahora = reloj.get();
         boolean puedeContinuar = c.registrarAcceso(ahora);
-        cuestionarioDAO.actualizar(c);
+        if (!cuestionarioDAO.actualizar(c)) {
+            throw new NegocioException(YA_ENVIADO);
+        }
 
         String estado = c.getEstado().getNombre();
         if (!puedeContinuar) {
@@ -77,7 +82,7 @@ public class GestorCuestionario {
         if (EstadoCuestionario.EN_PROCESO.equals(estado)) {
             // 1.C: ya habia empezado, va directo al bloque que falta
             BloqueCuestionario pendiente = c.getBloquePendiente();
-            String aviso = "Bienvenida nuevamente. Se continúa en el bloque " + pendiente.getNroBloque() + ", que aún no fue respondido.";
+            String aviso = saludo(c.getCandidato().getGenero()) + " nuevamente. Se continúa en el bloque " + pendiente.getNroBloque() + ", que aún no fue respondido.";
             return dto(c, aviso, null, crearBloqueDTO(c, pendiente));
         }
         return dto(c, null, armarInstrucciones(c), null);
@@ -92,7 +97,9 @@ public class GestorCuestionario {
         List<PreguntaEvaluada> preguntas = sortearPreguntas(c.getEvaluacion());
         List<BloqueCuestionario> bloques = armarBloques(preguntas, c.getPreguntasPorBloque());
         c.iniciar(bloques, reloj.get());
-        cuestionarioDAO.actualizar(c);
+        if (!cuestionarioDAO.actualizar(c)) {
+            throw new NegocioException(YA_ENVIADO);
+        }
         return crearBloqueDTO(c, bloques.getFirst());
     }
 
@@ -108,7 +115,9 @@ public class GestorCuestionario {
         }
         // si se le paso el tiempo maximo mientras respondia, no se guarda nada y pasa a Incompleto
         if (c.verificarVencimiento(reloj.get())) {
-            cuestionarioDAO.actualizar(c);
+            if (!cuestionarioDAO.actualizar(c)) {
+                throw new NegocioException(YA_ENVIADO);
+            }
             return dto(c, M32, null, null);
         }
         BloqueCuestionario b = c.getBloquePendiente();
@@ -116,7 +125,8 @@ public class GestorCuestionario {
         if (b == null || !b.getNroBloque().equals(nroBloque)) {
             throw new ValidacionException("El bloque " + nroBloque + " no es el que está pendiente de responder");
         }
-        List<RespuestaDTO> respuestas = r == null ? List.of() : r;
+        // por la API puede llegar [null]: esos se ignoran y la pregunta queda sin responder (M34)
+        List<RespuestaDTO> respuestas = r == null ? List.of() : r.stream().filter(Objects::nonNull).toList();
         validarRespuestas(c, b, respuestas);
 
         LocalDateTime ahora = reloj.get();
@@ -128,23 +138,27 @@ public class GestorCuestionario {
             b.registrarRespuesta(p, p.getOpcion(dto.getIdOpcion()), ahora);
         }
 
-        BloqueCuestionario siguiente = c.getBloquePendiente();
-        if (siguiente != null) {
-            // 8.A: quedan bloques
-            cuestionarioDAO.actualizar(c);
+        // los bloques van de 1 a n: si este no es el ultimo, quedan bloques
+        if (b.getNroBloque() < c.getBloques().size()) {
+            // 8.A: se guarda y despues se pide el siguiente, como en la secuencia
+            if (!cuestionarioDAO.actualizar(c)) {
+                throw new NegocioException(YA_ENVIADO);
+            }
+            BloqueCuestionario siguiente = c.getBloquePendiente();
             return dto(c, null, null, crearBloqueDTO(c, siguiente));
         }
         // paso 8: era el ultimo
         List<Resultado> resultados = calcularResultados(c);
         c.completar(resultados, ahora);
-        cuestionarioDAO.actualizar(c);
+        if (!cuestionarioDAO.actualizar(c)) {
+            throw new NegocioException(YA_ENVIADO);
+        }
         return dto(c, M35, null, null);
     }
 
     /**
-     * CU032: pasa a Incompleto o Sin contestar los cuestionarios vencidos y deja registro de inicio y fin.
-     *
-     * @return cuantos cuestionarios cambiaron de estado
+     * CU032: pasa a Incompleto o Sin contestar los cuestionarios vencidos, deja registro de inicio
+     * y fin, y devuelve cuantos cambiaron de estado.
      */
     @Transactional
     public int finalizarVencidos() {
@@ -161,7 +175,7 @@ public class GestorCuestionario {
         return cambiados;
     }
 
-    // ---------------------------------------------------------------- privados
+    // privados
 
     /** 2 preguntas al azar de cada factor evaluado, y despues todas mezcladas. */
     private List<PreguntaEvaluada> sortearPreguntas(Evaluacion e) {
@@ -213,6 +227,11 @@ public class GestorCuestionario {
 
     // 6.A: tiene que haber una respuesta para cada pregunta del bloque (se informan con su numero en el cuestionario)
     private void validarRespuestas(Cuestionario c, BloqueCuestionario b, List<RespuestaDTO> respuestas) {
+        // cada pregunta se responde una sola vez (si no, se guardaria dos veces la misma respuesta)
+        Set<Long> vistas = new HashSet<>();
+        if (respuestas.stream().map(RespuestaDTO::getIdPregunta).anyMatch(id -> id != null && !vistas.add(id))) {
+            throw new ValidacionException("Cada pregunta del bloque se responde una sola vez");
+        }
         Set<Long> respondidas = new HashSet<>();
         respuestas.stream()
                 .filter(x -> x.getIdPregunta() != null && x.getIdOpcion() != null)
@@ -227,6 +246,13 @@ public class GestorCuestionario {
         if (!faltan.isEmpty()) {
             throw new RespuestasIncompletasException(M34, faltan);
         }
+    }
+
+    // el saludo del reingreso va segun el genero del candidato (si no se sabe, en los dos)
+    private static String saludo(Genero genero) {
+        if (genero == Genero.M) return "Bienvenida";
+        if (genero == Genero.H) return "Bienvenido";
+        return "Bienvenido/a";
     }
 
     private BloqueDTO crearBloqueDTO(Cuestionario c, BloqueCuestionario b) {

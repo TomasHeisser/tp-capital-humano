@@ -39,7 +39,7 @@ public class AdaptadorServicioIA implements IAsistenteIA {
         return convertir(json, comp, factor, opciones);
     }
 
-    String armarPrompt(Competencia comp, Factor factor, List<OpcionRespuesta> opciones) {
+    private String armarPrompt(Competencia comp, Factor factor, List<OpcionRespuesta> opciones) {
         String catalogo = opciones.stream()
                 .map(o -> "- " + o.getNombre() + ": " + o.getItems().stream()
                         .map(ItemOpcionRespuesta::getDescripcion)

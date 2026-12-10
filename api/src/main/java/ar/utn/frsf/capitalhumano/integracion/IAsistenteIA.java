@@ -15,9 +15,8 @@ public interface IAsistenteIA {
 
     /**
      * Propone nombre, enunciado, descripcion y conjunto de opciones de una pregunta.
-     * Las ponderaciones no las propone: las carga el consultor.
-     *
-     * @throws ar.utn.frsf.capitalhumano.excepcion.ServicioIAException si no se pudo hablar con el servicio
+     * Las ponderaciones no las propone: las carga el consultor. Si no se pudo hablar con el
+     * servicio tira ServicioIAException.
      */
     PreguntaDTO generarPregunta(Competencia comp, Factor factor, List<OpcionRespuesta> opciones);
 }

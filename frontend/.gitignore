@@ -1,6 +1,6 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# archivos que git no tiene que subir
 
-# dependencies
+# dependencias
 /node_modules
 /.pnp
 .pnp.*
@@ -10,32 +10,32 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# tests
 /coverage
 
 # next.js
 /.next/
 /out/
 
-# production
+# build de produccion
 /build
 
-# misc
+# varios
 .DS_Store
 *.pem
 
-# debug
+# logs de depuracion
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# variables de entorno
 .env*
 # este no tiene secretos (solo la URL de la API) y lo necesita el build
 !.env.development
 
-# vercel
+# vercel (por si se despliega ahi)
 .vercel
 
 # typescript
