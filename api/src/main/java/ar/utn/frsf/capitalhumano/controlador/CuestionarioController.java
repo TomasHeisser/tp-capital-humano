@@ -47,7 +47,7 @@ public class CuestionarioController {
                     Antes hay que pasar por `1) Ingreso al cuestionario` (paso 1); si no, 422.""")
     @Parameter(name = "id", in = ParameterIn.PATH, description = "Id del cuestionario del candidato", example = "5")
     @ApiResponse(responseCode = "200", description = "Correcto")
-    @ApiResponse(responseCode = "422", description = "El cuestionario no está activo o no se pasó por el ingreso", content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    @ApiResponse(responseCode = "422", description = "El cuestionario no está activo, no se pasó por el ingreso o ya se había comenzado con otro pedido igual", content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     @PostMapping("/{id}/comienzo")
     public BloqueDTO comenzar(@PathVariable("id") Long idCuestionario) {
         return gestor.comenzar(idCuestionario);
@@ -64,7 +64,7 @@ public class CuestionarioController {
                     @ExampleObject(name = "Respuestas (reemplazar por los ids del bloque)", value = """
                             [{"idPregunta":1,"idOpcion":1},{"idPregunta":2,"idOpcion":3}]""")}))
     @ApiResponse(responseCode = "200", description = "Correcto")
-    @ApiResponse(responseCode = "422", description = "El cuestionario venció (M32) o no está en proceso", content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    @ApiResponse(responseCode = "422", description = "El cuestionario venció (M32), no está en proceso o el bloque ya se había enviado con otro pedido igual", content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     @PostMapping("/{id}/bloques/{nro}")
     public CuestionarioDTO responderBloque(@PathVariable("id") Long idCuestionario, @PathVariable("nro") Integer nroBloque,
                                            @RequestBody List<RespuestaDTO> r) {

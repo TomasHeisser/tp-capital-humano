@@ -9,6 +9,7 @@ import ar.utn.frsf.capitalhumano.dto.BloqueDTO;
 import ar.utn.frsf.capitalhumano.dto.CuestionarioDTO;
 import ar.utn.frsf.capitalhumano.dto.PreguntaCuestionarioDTO;
 import ar.utn.frsf.capitalhumano.dto.RespuestaDTO;
+import ar.utn.frsf.capitalhumano.excepcion.NegocioException;
 import ar.utn.frsf.capitalhumano.excepcion.RespuestasIncompletasException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +67,8 @@ class GestorCuestionarioTest {
         cuestionario = new Cuestionario(new Candidato(), "ABCD1234", 4, 120, 7, 5, CREACION);
         cuestionario.setId(1L);
         ev.agregarCuestionario(cuestionario);
+        // actualizar da false solo si choca con otro pedido igual (eso se prueba aparte)
+        lenient().when(cuestionarioDAO.actualizar(any())).thenReturn(true);
     }
 
     // competencia evaluada con n factores, cada uno con 3 preguntas (VERDADERO vale 10, FALSO 0)
@@ -222,7 +225,58 @@ class GestorCuestionarioTest {
         assertThrows(IllegalStateException.class, () -> gestor.comenzar(1L));
     }
 
+    @Test
+    void comenzarDosVecesAlMismoTiempoDa422YNo500() {
+        // el otro pedido ya guardo los bloques: actualizar choca con la clave y da false
+        existe();
+        yaIngreso(cuestionario);
+        when(cuestionarioDAO.actualizar(cuestionario)).thenReturn(false);
+        NegocioException e = assertThrows(NegocioException.class, () -> gestor.comenzar(1L));
+        assertEquals(GestorCuestionario.YA_ENVIADO, e.getMessage());
+        assertFalse(e instanceof ValidacionException); // 422, no 400
+    }
+
+    @Test
+    void ingresoQueNoSePuedeGuardarDa422() {
+        existe();
+        when(cuestionarioDAO.actualizar(cuestionario)).thenReturn(false);
+        assertEquals(GestorCuestionario.YA_ENVIADO, assertThrows(NegocioException.class, () -> gestor.ingresar(1L)).getMessage());
+    }
+
     // responderBloque
+
+    @Test
+    void mandarElMismoBloqueDosVecesAlMismoTiempoDa422() {
+        existe();
+        yaIngreso(cuestionario);
+        BloqueDTO b1 = gestor.comenzar(1L);
+        when(cuestionarioDAO.actualizar(cuestionario)).thenReturn(false);
+        List<RespuestaDTO> r = responder(b1, p -> 0);
+        NegocioException e = assertThrows(NegocioException.class, () -> gestor.responderBloque(1L, 1, r));
+        assertEquals(GestorCuestionario.YA_ENVIADO, e.getMessage());
+    }
+
+    @Test
+    void mandarElUltimoBloqueDosVecesAlMismoTiempoDa422() {
+        existe();
+        yaIngreso(cuestionario);
+        BloqueDTO b1 = gestor.comenzar(1L);
+        CuestionarioDTO medio = gestor.responderBloque(1L, 1, responder(b1, p -> 0));
+        when(cuestionarioDAO.actualizar(cuestionario)).thenReturn(false);
+        List<RespuestaDTO> r = responder(medio.getBloqueActual(), p -> 0);
+        assertThrows(NegocioException.class, () -> gestor.responderBloque(1L, 2, r));
+    }
+
+    @Test
+    void vencidoMientrasRespondiaYNoSePuedeGuardarDa422() {
+        existe();
+        yaIngreso(cuestionario);
+        BloqueDTO b1 = gestor.comenzar(1L);
+        ahora = ahora.plusMinutes(121);
+        when(cuestionarioDAO.actualizar(cuestionario)).thenReturn(false);
+        List<RespuestaDTO> r = responder(b1, p -> 0);
+        assertThrows(NegocioException.class, () -> gestor.responderBloque(1L, 1, r));
+    }
 
     @Test
     void responderUnBloqueIntermedioDevuelveElSiguiente() {

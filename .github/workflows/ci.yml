@@ -27,19 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Ver si ya existe el frontend
-        id: hay
-        run: |
-          if [ -f frontend/package.json ]; then echo "front=si" >> "$GITHUB_OUTPUT"; else echo "front=no" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
-        if: steps.hay.outputs.front == 'si'
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Instalar y compilar
-        if: steps.hay.outputs.front == 'si'
+      - name: Instalar, revisar con lint y compilar
         working-directory: frontend
         run: |
           npm ci
+          npm run lint
           npm run build

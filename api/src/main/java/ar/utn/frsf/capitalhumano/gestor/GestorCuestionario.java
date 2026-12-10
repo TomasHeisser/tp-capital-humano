@@ -5,6 +5,7 @@ import ar.utn.frsf.capitalhumano.dao.CuestionarioDAO;
 import ar.utn.frsf.capitalhumano.dao.RegistroEjecucionDAO;
 import ar.utn.frsf.capitalhumano.dominio.*;
 import ar.utn.frsf.capitalhumano.dto.*;
+import ar.utn.frsf.capitalhumano.excepcion.NegocioException;
 import ar.utn.frsf.capitalhumano.excepcion.RespuestasIncompletasException;
 import ar.utn.frsf.capitalhumano.excepcion.ValidacionException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,8 @@ public class GestorCuestionario {
     static final String M34 = "No se puede continuar. Faltan responder las siguientes preguntas:";
     static final String M35 = "El Cuestionario ha sido completado con éxito";
     static final String NO_DISPONIBLE = "El cuestionario ya no se puede completar.";
+    // actualizar da false si choca con lo que guardo otro pedido igual (doble clic o dos pestanias)
+    static final String YA_ENVIADO = "Esta acción ya se había enviado. Vuelva a ingresar para continuar con el cuestionario.";
 
     private static final int PREGUNTAS_POR_FACTOR = 2;
     private static final BigDecimal DOS = BigDecimal.valueOf(2);
@@ -68,7 +71,9 @@ public class GestorCuestionario {
         Cuestionario c = buscar(idCuestionario);
         LocalDateTime ahora = reloj.get();
         boolean puedeContinuar = c.registrarAcceso(ahora);
-        cuestionarioDAO.actualizar(c);
+        if (!cuestionarioDAO.actualizar(c)) {
+            throw new NegocioException(YA_ENVIADO);
+        }
 
         String estado = c.getEstado().getNombre();
         if (!puedeContinuar) {
@@ -92,7 +97,9 @@ public class GestorCuestionario {
         List<PreguntaEvaluada> preguntas = sortearPreguntas(c.getEvaluacion());
         List<BloqueCuestionario> bloques = armarBloques(preguntas, c.getPreguntasPorBloque());
         c.iniciar(bloques, reloj.get());
-        cuestionarioDAO.actualizar(c);
+        if (!cuestionarioDAO.actualizar(c)) {
+            throw new NegocioException(YA_ENVIADO);
+        }
         return crearBloqueDTO(c, bloques.getFirst());
     }
 
@@ -108,7 +115,9 @@ public class GestorCuestionario {
         }
         // si se le paso el tiempo maximo mientras respondia, no se guarda nada y pasa a Incompleto
         if (c.verificarVencimiento(reloj.get())) {
-            cuestionarioDAO.actualizar(c);
+            if (!cuestionarioDAO.actualizar(c)) {
+                throw new NegocioException(YA_ENVIADO);
+            }
             return dto(c, M32, null, null);
         }
         BloqueCuestionario b = c.getBloquePendiente();
@@ -132,14 +141,18 @@ public class GestorCuestionario {
         // los bloques van de 1 a n: si este no es el ultimo, quedan bloques
         if (b.getNroBloque() < c.getBloques().size()) {
             // 8.A: se guarda y despues se pide el siguiente, como en la secuencia
-            cuestionarioDAO.actualizar(c);
+            if (!cuestionarioDAO.actualizar(c)) {
+                throw new NegocioException(YA_ENVIADO);
+            }
             BloqueCuestionario siguiente = c.getBloquePendiente();
             return dto(c, null, null, crearBloqueDTO(c, siguiente));
         }
         // paso 8: era el ultimo
         List<Resultado> resultados = calcularResultados(c);
         c.completar(resultados, ahora);
-        cuestionarioDAO.actualizar(c);
+        if (!cuestionarioDAO.actualizar(c)) {
+            throw new NegocioException(YA_ENVIADO);
+        }
         return dto(c, M35, null, null);
     }
 

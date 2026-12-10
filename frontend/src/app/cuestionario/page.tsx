@@ -71,6 +71,9 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
   const [bienvenida, setBienvenida] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const yaIngreso = useRef(false);
+  // el estado enviando recien cambia en el render siguiente: con doble clic o dos Enter seguidos las
+  // dos llamadas lo ven en false, por eso tambien se marca en un ref que cambia en el momento
+  const enCurso = useRef(false);
 
   const terminar = useCallback(() => {
     borrarSesion();
@@ -125,18 +128,31 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
       });
   }, [id, mostrar]);
 
+  // 422: el cuestionario ya cambio por otro lado (otra pestania); al aceptar el aviso vuelve al ingreso
+  const yaNoSePuede = (e: unknown) => {
+    if (!(e instanceof ErrorApi) || e.status !== 422) return false;
+    setVista({ tipo: "fin" });
+    setAviso(e.message);
+    return true;
+  };
+
   const aceptarInstrucciones = async () => {
+    if (enviando || enCurso.current) return;
+    enCurso.current = true;
     setEnviando(true);
     try {
       mostrarBloque(await api.post<BloqueDTO>(`/api/cuestionarios/${id}/comienzo`));
     } catch (e) {
-      setAviso(e instanceof ErrorApi ? e.message : "No se pudo comenzar el cuestionario");
+      if (!yaNoSePuede(e)) setAviso(e instanceof ErrorApi ? e.message : "No se pudo comenzar el cuestionario");
     } finally {
+      enCurso.current = false;
       setEnviando(false);
     }
   };
 
   const enviarBloque = async (b: BloqueDTO) => {
+    if (enviando || enCurso.current) return;
+    enCurso.current = true;
     const lista: RespuestaDTO[] = Object.entries(respuestas).map(([idPregunta, idOpcion]) => ({ idPregunta: Number(idPregunta), idOpcion }));
     setEnviando(true);
     try {
@@ -150,10 +166,11 @@ function PantallaCuestionario({ sesion }: { sesion: SesionDTO }) {
         setErrores({ mensaje: e.message, lista: e.errores, preguntas: emparejadas ? sinResponder : undefined });
         setFaltantes(sinResponder);
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
+      } else if (!yaNoSePuede(e)) {
         setAviso(e instanceof ErrorApi ? e.message : "No se pudieron guardar las respuestas");
       }
     } finally {
+      enCurso.current = false;
       setEnviando(false);
     }
   };

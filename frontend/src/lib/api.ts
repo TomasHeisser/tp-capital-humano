@@ -97,7 +97,9 @@ export const api = {
     enlace.href = URL.createObjectURL(new Blob([bytes]));
     enlace.download = archivo.nombre;
     enlace.click();
-    URL.revokeObjectURL(enlace.href);
+    // se libera un rato despues: si se revoca enseguida, algunos navegadores (Safari) cortan la descarga
+    const url = enlace.href;
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     return archivo.nombre;
   },
 };

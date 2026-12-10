@@ -190,8 +190,16 @@ export default function PantallaEvaluarCandidatos() {
     try {
       setEvaluacion(await api.post<EvaluacionDTO>("/api/evaluaciones", { idPuesto: puesto.id, candidatos: claves }));
     } catch (err) {
-      fallo(err, "No se pudo registrar la evaluación");
       setOcupado(false);
+      // el backend vuelve a controlar M27 y M28: si otro consultor cambio algo mientras tanto,
+      // se avisa igual que en el paso 6 (vuelve a la seleccion de candidatos) y en el 9.A (termina el CU)
+      if (err instanceof ErrorApi && err.status === 422 && err.message === M27) {
+        setAviso({ titulo: "Información", texto: M27, lista: err.errores, alCerrar: () => setPaso(1) });
+      } else if (err instanceof ErrorApi && err.status === 422 && err.message === M28) {
+        setAviso({ titulo: "Información", texto: M28, lista: err.errores, alCerrar: salir });
+      } else {
+        fallo(err, "No se pudo registrar la evaluación");
+      }
     }
   };
 

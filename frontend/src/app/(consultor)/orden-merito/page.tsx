@@ -42,7 +42,8 @@ const COLUMNAS_RESTO: Columna<FilaOrdenMeritoDTO>[] = [
   { titulo: "Accesos", valor: (f) => numero(f.cantidadAccesos) },
 ];
 
-const clave = (f: FilaOrdenMeritoDTO) => `${f.tipoDocumento}-${f.nroDocumento}-${f.estado}-${f.fechaInicio ?? ""}`;
+// FilaOrdenMeritoDTO no tiene id: con TODAS un candidato puede repetir estado y fecha, por eso va tambien el indice
+const clave = (f: FilaOrdenMeritoDTO, i: number) => `${f.tipoDocumento}-${f.nroDocumento}-${f.estado}-${f.fechaInicio ?? ""}-${i}`;
 
 /**
  * PantallaOrdenMerito (CU028): busca la funcion, elige evaluaciones (o TODAS) y emite el
